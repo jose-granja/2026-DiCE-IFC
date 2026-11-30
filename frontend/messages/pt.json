@@ -247,7 +247,8 @@
       "globeActive": "O contexto 3D do mundo está ativo",
       "lens": "Vista",
       "lensActive": "Há uma vista ativa",
-      "validation": "Validação"
+      "validation": "Validação",
+      "envelope": "Envolvente"
     },
     "clash": {
       "title": "Detetor de conflitos",
@@ -1766,7 +1767,8 @@
       "ids": "Verificação IDS",
       "clash": "Detetor de conflitos",
       "bcf": "Tópicos BCF",
-      "validation": "Validação IFC"
+      "validation": "Validação IFC",
+      "envelope": "Envolvente do edifício"
     },
     "realistic": {
       "credit": "Texturas:"
@@ -1855,6 +1857,50 @@
       "restart": "Limpar e recomeçar",
       "discarded": "Anotações fechadas — {count, plural, one {# marca descartada} other {# marcas descartadas}}.",
       "undoDiscard": "Anular"
+    },
+    "envelopePanel": {
+      "loadModel": "Carregue um modelo para encontrar a sua envolvente.",
+      "intro": "Os triângulos do próprio modelo que se veem do exterior, encontrados só a partir da geometria: o IsExternal não é lido. O modelo é desenhado a partir de 96 direções, e cada triângulo que aparece em alguma delas faz parte da envolvente.",
+      "openingWidthLabel": "Ignorar vãos mais estreitos que",
+      "openingWidthHint": "Janelas, portas e aberturas mais estreitas que isto contam como fechadas, para que o interior não se veja através delas. Vãos mais largos (portões, passagens, pátios) ficam abertos. Em 0 todos os vãos ficam abertos.",
+      "allOpen": "nenhum (todos abertos)",
+      "metres": "{value} m",
+      "compute": "Encontrar envolvente",
+      "recompute": "Recalcular",
+      "cancel": "Cancelar",
+      "clear": "Limpar",
+      "progress": "A encontrar a envolvente",
+      "progressValue": "{percent}% concluído",
+      "error": "Não foi possível calcular a envolvente: {message}",
+      "showOnly": "Mostrar só a envolvente",
+      "triangles": "Mantidos inteiros",
+      "ofTotal": "{count} de {total}",
+      "elements": "Elementos exteriores",
+      "computedWith": "Vãos ignorados abaixo de",
+      "stale": "Os controlos mudaram desde que isto foi calculado.",
+      "selectElements": "Selecionar elementos exteriores",
+      "visibilityHint": "Os elementos ocultos não contam nem tapam a vista: oculte o terreno, os espaços ou o que não deva envolver o edifício, e recalcule.",
+      "minShareLabel": "Manter um triângulo inteiro quando pelo menos",
+      "minShareHint": "da sua área se vê do exterior nalguma vista. Um triângulo menos visível que isso (uma laje cujo bordo sai da fachada como uma saliência) é substituído por um remendo: só a parte visível, dividida em pequenos triângulos no seu plano e com a sua cor. Em 0 todos os triângulos vistos ficam inteiros.",
+      "noPatches": "qualquer parte (sem remendos)",
+      "replaced": "Remendados",
+      "replacedValue": "{count} triângulos → {pieces} peças",
+      "computedShare": "Inteiros a partir de",
+      "exportIfc": "Exportar IFC",
+      "exportGlb": "Exportar GLB",
+      "exportHint": "A envolvente tal como está desenhada (triângulos mantidos e remendos, sem os elementos ocultos), um objeto por elemento só com a sua classe IFC. O IFC é IFC 4.3 nas coordenadas do próprio modelo; o GLB fica centrado, com as matrizes para essas coordenadas e para o mapa nos extras da cena; CityJSON 2.0 e CityGML 2.0 são um edifício LoD3, com as superfícies classificadas (parede, cobertura, solo, janela, porta…) e em coordenadas do mapa.",
+      "straightEdges": "Remendos com bordos retos",
+      "straightEdgesHint": "Onde uma parede ou outro elemento encontra a superfície remendada, o remendo termina nessa linha em vez de em degraus.",
+      "simplify": "Simplificar superfícies planas",
+      "simplifyHint": "Triângulos vizinhos de um elemento, no mesmo plano e da mesma cor, são fundidos no menor número que cubra a mesma superfície. Cada vértice fica onde estava; uma superfície que não se possa fundir exatamente mantém os seus triângulos.",
+      "drawn": "Triângulos da envolvente",
+      "drawnValue": "{before} → {after}",
+      "georefMapConversion": "Georreferenciado em {crs}, a partir do IfcMapConversion do modelo: o IFC leva um IfcProjectedCRS e um IfcMapConversion, o GLB uma matriz para meridiana, perpendicular e cota.",
+      "georefSite": "Georreferenciado em {crs}, calculado a partir da latitude e longitude do terreno (o modelo não tem IfcMapConversion), rodado para o seu norte verdadeiro.",
+      "georefAssumedCrs": "O modelo não indica um CRS, por isso assume-se o predefinido.",
+      "georefNone": "O modelo não está georreferenciado: os dois ficheiros ficam só nas suas coordenadas. Georreferencie-o primeiro no separador Geo para o exportar no mapa.",
+      "exportCityJson": "Exportar CityJSON",
+      "exportCityGml": "Exportar CityGML"
     }
   },
   "idsCreate": {

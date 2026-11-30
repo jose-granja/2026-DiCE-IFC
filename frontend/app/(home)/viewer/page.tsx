@@ -17,6 +17,7 @@ const PANELS = [
   "lens",
   "quantities",
   "section",
+  "envelope",
   "measure",
   "ids",
   "validation",
@@ -47,6 +48,7 @@ import SpatialTree from "./_components/SpatialTree";
 import PropertyPanel from "./_components/PropertyPanel";
 import FilterPanel from "./_components/FilterPanel";
 import SectionPanel from "./_components/SectionPanel";
+import EnvelopePanel from "./_components/EnvelopePanel";
 import MeasurePanel from "./_components/MeasurePanel";
 import IdsPanel from "./_components/IdsPanel";
 import IfcValidationPanel from "./_components/IfcValidationPanel";
@@ -337,6 +339,14 @@ export default function ViewerPage() {
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
+                    <TabsTrigger value="envelope" data-state={tab === "envelope" ? "active" : "inactive"} className="text-xs" aria-label={t("tabs.envelope")}>
+                      <ToolTabIcon tab="envelope" />
+                    </TabsTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("tabs.envelope")}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
                     <TabsTrigger value="measure" data-state={tab === "measure" ? "active" : "inactive"} className="text-xs" aria-label={t("tabs.measure")}>
                       <ToolTabIcon tab="measure" />
                     </TabsTrigger>
@@ -419,6 +429,12 @@ export default function ViewerPage() {
                 className="min-h-0 flex-1 overflow-hidden"
               >
                 <SectionPanel />
+              </TabsContent>
+              <TabsContent
+                value="envelope"
+                className="min-h-0 flex-1 overflow-hidden"
+              >
+                <EnvelopePanel />
               </TabsContent>
               <TabsContent
                 value="measure"

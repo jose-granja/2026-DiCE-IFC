@@ -228,6 +228,8 @@ export function visibleIndices(
   indices: Uint32Array,
   entityIds: Uint32Array,
   isVisible: (expressId: number) => boolean,
+  /** One byte per triangle of `indices`; a triangle at 0 is dropped whatever its entity (the envelope). */
+  triangleMask?: Uint8Array,
 ): Uint32Array {
   const kept = new Uint32Array(indices.length);
   let n = 0;
@@ -237,6 +239,7 @@ export function visibleIndices(
   const decided = new Map<number, boolean>();
 
   for (let i = 0; i < indices.length; i += 3) {
+    if (triangleMask && triangleMask[i / 3] === 0) continue;
     const expressId = entityIds[indices[i]];
     let visible = decided.get(expressId);
     if (visible === undefined) {
@@ -252,4 +255,42 @@ export function visibleIndices(
   }
 
   return kept.subarray(0, n);
+}
+
+/**
+ * The triangles of visible entities, one after another with no index — three
+ * vertices each, so a shader's `gl_VertexID / 3` numbers them — and, for each,
+ * its number among `indices`' triangles. What the envelope draws (`envelope.ts`).
+ */
+export function expandVisibleTriangles(
+  positions: ArrayLike<number>,
+  indices: Uint32Array,
+  entityIds: Uint32Array,
+  isVisible: (expressId: number) => boolean,
+): { positions: Float32Array; triangles: Uint32Array } {
+  const triangles = new Uint32Array(indices.length / 3);
+  let count = 0;
+  const decided = new Map<number, boolean>();
+  for (let i = 0; i < indices.length; i += 3) {
+    const expressId = entityIds[indices[i]];
+    let visible = decided.get(expressId);
+    if (visible === undefined) {
+      visible = isVisible(expressId);
+      decided.set(expressId, visible);
+    }
+    if (visible) triangles[count++] = i / 3;
+  }
+
+  const out = new Float32Array(count * 9);
+  for (let t = 0; t < count; t++) {
+    const i = triangles[t] * 3;
+    for (let corner = 0; corner < 3; corner++) {
+      const v = indices[i + corner] * 3;
+      const o = t * 9 + corner * 3;
+      out[o] = positions[v];
+      out[o + 1] = positions[v + 1];
+      out[o + 2] = positions[v + 2];
+    }
+  }
+  return { positions: out, triangles: triangles.slice(0, count) };
 }

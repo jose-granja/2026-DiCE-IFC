@@ -67,7 +67,20 @@ const DEFAULT_COLOUR: [number, number, number] = [0.55, 0.56, 0.6];
 /** `urn:ogc:def:crs:EPSG::3763`, `EPSG:3763`, `…/epsg/0/3763` → 3763. */
 export function epsgFromSrsName(srsName: string | null | undefined): number | null {
   if (!srsName) return null;
+  const compound = compoundHorizontal(srsName);
+  if (compound !== null) return compound;
   const match = /EPSG.*?(\d{4,6})\s*$/i.exec(srsName.trim());
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * A compound CRS's horizontal part: `urn:ogc:def:crs,crs:EPSG::3763,crs:EPSG::5780`
+ * names the plan CRS first and the height's second, so the trailing digits
+ * would be the vertical datum.
+ */
+function compoundHorizontal(name: string): number | null {
+  if (!/crs-compound|crs,crs:/i.test(name)) return null;
+  const match = /EPSG(?::{1,2}|\/\d+\/|\/)(\d{4,6})/i.exec(name);
   return match ? Number(match[1]) : null;
 }
 

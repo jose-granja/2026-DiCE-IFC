@@ -89,6 +89,12 @@ const DEFAULT_COLOUR: [number, number, number] = [0.55, 0.56, 0.6];
  */
 export function epsgFromReferenceSystem(uri: string | undefined): number | null {
   if (!uri) return null;
+  // A compound CRS (`…/def/crs-compound?1=…/EPSG/0/3763&2=…/EPSG/0/5780`)
+  // names the plan CRS first; its trailing digits are the vertical datum's.
+  if (/crs-compound/i.test(uri)) {
+    const first = /EPSG\/\d+\/(\d{4,5})/i.exec(uri);
+    return first ? Number(first[1]) : null;
+  }
   const match = /EPSG.*?(\d{4,5})\s*$/i.exec(uri.trim());
   return match ? Number(match[1]) : null;
 }

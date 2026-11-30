@@ -5,6 +5,7 @@
  */
 
 import {
+  Box,
   Boxes,
   ClipboardCheck,
   Crosshair,
@@ -30,6 +31,7 @@ export type ToolTab =
   | "georef"
   | "gis"
   | "section"
+  | "envelope"
   | "measure"
   | "ids"
   | "validation"
@@ -45,6 +47,7 @@ export const TOOL_TAB_ICONS: Record<ToolTab, LucideIcon> = {
   georef: Globe,
   gis: MapPinned,
   section: Scissors,
+  envelope: Box,
   measure: Ruler,
   ids: ClipboardCheck,
   validation: ShieldCheck,
