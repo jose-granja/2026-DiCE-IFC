@@ -82,12 +82,17 @@ export type LightingOptions = {
   shadows: boolean;
 };
 import {
+  expandVisibleTriangles,
   meshTextureKey,
   mergeMeshes,
   planBatches,
+  TRANSLUCENT_OPACITY_SCALE,
   visibleIndices,
+  type MergedBatch,
   type VertexSpan,
 } from "./batching";
+import { computeEnvelopeTriangles, type EnvelopeOptions, type EnvelopeSource } from "./envelope";
+import { simplifyCoplanar } from "./envelope-simplify";
 import {
   angleLabelPoint,
   boxCentre,
@@ -937,6 +942,19 @@ type Batch = {
   /** Filled IFC material owned by this batch. */
   fillMaterial: THREE.MeshStandardMaterial;
   /**
+   * One byte per triangle of `allIndices`, 1 when the envelope saw it from
+   * outside (`computeEnvelope`). While `envelopeOnly`, the live index keeps
+   * only those.
+   */
+  envelopeMask?: Uint8Array;
+  /**
+   * Made by `computeEnvelope` to fill in for triangles only a sliver of which
+   * is seen from outside: drawn only while `envelopeOnly`, and not the
+   * element's real geometry, so volumes and measurements leave it out.
+   * Always after the model's own batches.
+   */
+  envelopePatch?: boolean;
+  /**
    * The batch's translucent elements — a lens's ghosted and see-through ones —
    * drawn again from the same vertex buffers with their own index and a
    * translucent material. Made the first time one is needed. A batch is drawn
@@ -959,6 +977,27 @@ type ModelScene = {
   textures: THREE.Texture[];
   /** Elements with an own texture on any of their parts: realistic materials leaves them alone. */
   ownTextured: Set<number>;
+  /** The last `setEntityVisibility`, so the envelope can rebuild the index with it. */
+  visibility?: {
+    isVisible: (expressId: number) => boolean;
+    isTranslucent?: (expressId: number) => boolean;
+  };
+};
+
+/** What `computeEnvelope` found. */
+export type EnvelopeResult = {
+  /** The model's own triangles kept whole, of those drawn when it ran. */
+  triangles: number;
+  totalTriangles: number;
+  /** Triangles too little of which was seen, replaced by patches. */
+  replacedTriangles: number;
+  /** The patches' own triangles. */
+  patchTriangles: number;
+  /** Triangles in the whole envelope before and after coplanar neighbours were merged. */
+  drawnBefore: number;
+  drawnAfter: number;
+  /** Elements with at least one triangle seen from outside. */
+  elements: Array<{ modelId: string; expressId: number }>;
 };
 
 /** What became of a model's own textures (`setModelGeometry`). */
@@ -1206,6 +1245,8 @@ export class ViewerRenderer {
   private orbitPivot: OrbitPivot;
   private raycaster = new THREE.Raycaster();
   private models = new Map<string, ModelScene>();
+  /** Draw only the envelope's triangles, where one has been computed. */
+  private envelopeOnly = false;
   private resizeObserver: ResizeObserver;
   private frame = 0;
   private disposed = false;
@@ -2429,28 +2470,33 @@ export class ViewerRenderer {
   ) {
     const model = this.models.get(modelId);
     if (!model) return;
+    model.visibility = { isVisible, isTranslucent };
 
     let total = 0;
     let shown = 0;
     let seeThrough = 0;
     for (const batch of model.batches) {
-      for (const id of new Set(batch.entityIds)) {
+      const mask = this.envelopeOnly ? batch.envelopeMask : undefined;
+      const hiddenPatch = batch.envelopePatch === true && !this.envelopeOnly;
+      // A patch is drawn for an element counted already.
+      if (!batch.envelopePatch) for (const id of new Set(batch.entityIds)) {
         total += 1;
         if (isVisible(id)) shown += 1;
         if (isVisible(id) && isTranslucent?.(id)) seeThrough += 1;
       }
-      const kept = visibleIndices(
+      const kept = hiddenPatch ? new Uint32Array(0) : visibleIndices(
         batch.allIndices,
         batch.entityIds,
         isTranslucent ? (id) => isVisible(id) && !isTranslucent(id) : isVisible,
+        mask,
       );
       batch.geometry.setIndex(
         new THREE.BufferAttribute(new Uint32Array(kept), 1),
       );
       batch.geometry.index!.needsUpdate = true;
 
-      const ghosted = isTranslucent
-        ? visibleIndices(batch.allIndices, batch.entityIds, (id) => isVisible(id) && isTranslucent(id))
+      const ghosted = isTranslucent && !hiddenPatch
+        ? visibleIndices(batch.allIndices, batch.entityIds, (id) => isVisible(id) && isTranslucent(id), mask)
         : [];
       if (ghosted.length > 0) {
         const ghost = batch.ghost ?? this.createGhost(batch, model);
@@ -2469,6 +2515,310 @@ export class ViewerRenderer {
       marker.dataset.visibleEntities = `${shown}/${total}`;
       marker.dataset.translucentEntities = String(seeThrough);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Envelope
+  // -------------------------------------------------------------------------
+
+  /**
+   * Find the triangles seen from outside (`envelope.ts`), over every model
+   * drawn now: hidden elements and hidden models neither count nor block the
+   * view, so hiding terrain or spaces first changes the answer. Keeps the
+   * result on each batch for `setEnvelopeOnly`, and adds the patches for
+   * triangles only a sliver of which is seen as batches of their own. A model
+   * added afterwards has none, and is drawn whole.
+   */
+  async computeEnvelope(options: EnvelopeOptions): Promise<EnvelopeResult> {
+    const parts: Array<{ model: ModelScene; batch: Batch; triangles: Uint32Array }> = [];
+    const sources: EnvelopeSource[] = [];
+    this.scene.updateMatrixWorld();
+    for (const model of this.models.values()) {
+      if (!model.group.visible) continue;
+      const isVisible = model.visibility?.isVisible ?? (() => true);
+      for (const batch of model.batches) {
+        if (batch.envelopePatch) continue;
+        const position = batch.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const expanded = expandVisibleTriangles(position.array, batch.allIndices, batch.entityIds, isVisible);
+        parts.push({ model, batch, triangles: expanded.triangles });
+        sources.push({ positions: expanded.positions, matrixWorld: batch.mesh.matrixWorld.clone() });
+      }
+    }
+
+    const outcome = await computeEnvelopeTriangles(this.renderer, sources, options);
+
+    const result: EnvelopeResult = {
+      triangles: 0,
+      totalTriangles: 0,
+      replacedTriangles: 0,
+      patchTriangles: 0,
+      drawnBefore: 0,
+      drawnAfter: 0,
+      elements: [],
+    };
+    const elements = new Set<string>();
+    const addElement = (modelId: string, expressId: number) => {
+      const key = `${modelId}#${expressId}`;
+      if (elements.has(key)) return;
+      elements.add(key);
+      result.elements.push({ modelId, expressId });
+    };
+    // The model went, or was reloaded, while the views were drawn.
+    const current = (model: ModelScene) => this.models.get(model.modelId) === model;
+
+    for (const model of new Set(parts.map((p) => p.model))) if (current(model)) this.removeEnvelopePatches(model);
+
+    // Every envelope triangle in world space — the kept ones, then the patches'
+    // pieces — and where each came from: its batch, a vertex of the element for
+    // its colour, and which original triangle it is if it is one.
+    const soup: number[] = [];
+    const origins: Array<{ part: number; vertex: number; triangle?: number }> = [];
+    const point = new THREE.Vector3();
+    parts.forEach(({ model, batch, triangles }, i) => {
+      if (!current(model)) return;
+      const local = sources[i].positions;
+      outcome.keep[i].forEach((keep, t) => {
+        result.totalTriangles += 1;
+        if (!keep) return;
+        for (let k = 0; k < 9; k += 3) {
+          point.fromArray(local, t * 9 + k).applyMatrix4(sources[i].matrixWorld);
+          soup.push(point.x, point.y, point.z);
+        }
+        origins.push({ part: i, vertex: batch.allIndices[triangles[t] * 3], triangle: triangles[t] });
+      });
+    });
+    for (const patch of outcome.patches) {
+      const { model, batch, triangles } = parts[patch.source];
+      if (!current(model)) continue;
+      const vertex = batch.allIndices[triangles[patch.triangle] * 3];
+      for (let i = 0; i < patch.positions.length; i += 9) {
+        for (let k = 0; k < 9; k++) soup.push(patch.positions[i + k]);
+        origins.push({ part: patch.source, vertex });
+      }
+      result.replacedTriangles += 1;
+      result.patchTriangles += patch.positions.length / 9;
+    }
+    result.drawnBefore = origins.length;
+
+    // Coplanar neighbours of one element and one colour merged (`envelope-simplify.ts`).
+    const positions = Float64Array.from(soup);
+    const colourKey = ({ part, vertex }: { part: number; vertex: number }) => {
+      const { model, batch } = parts[part];
+      const c = batch.baseColours;
+      return `${model.modelId}#${batch.entityIds[vertex]}|${c[vertex * 4].toFixed(4)},${c[vertex * 4 + 1].toFixed(4)},${c[vertex * 4 + 2].toFixed(4)},${c[vertex * 4 + 3].toFixed(4)}`;
+    };
+    const keys = new Map<string, number>();
+    const groupOf = origins.map((o) => {
+      const key = colourKey(o);
+      let n = keys.get(key);
+      if (n === undefined) keys.set(key, (n = keys.size));
+      return n;
+    });
+    const simplified = options.simplify === false
+      ? { removed: new Uint8Array(origins.length), added: [] }
+      : simplifyCoplanar(positions, groupOf);
+
+    // Kept triangles still standing are drawn from the model's own buffers.
+    const masks = parts.map(({ batch }) => new Uint8Array(batch.allIndices.length / 3));
+    // Everything else — patches and merged groups — becomes patch batches, by element and colour.
+    const extra = new Map<string, { part: number; vertex: number; positions: number[] }>();
+    const addExtra = (origin: { part: number; vertex: number }, from: ArrayLike<number>, at: number, length: number) => {
+      const key = colourKey(origin);
+      let entry = extra.get(key);
+      if (!entry) extra.set(key, (entry = { part: origin.part, vertex: origin.vertex, positions: [] }));
+      for (let k = 0; k < length; k++) entry.positions.push(from[at + k]);
+    };
+    origins.forEach((origin, t) => {
+      const { model, batch } = parts[origin.part];
+      addElement(model.modelId, batch.entityIds[origin.vertex]);
+      if (simplified.removed[t]) return;
+      if (origin.triangle !== undefined) {
+        masks[origin.part][origin.triangle] = 1;
+        result.triangles += 1;
+      } else {
+        addExtra(origin, positions, t * 9, 9);
+      }
+    });
+    for (const group of simplified.added) {
+      addExtra(origins[group.representative], group.positions, 0, group.positions.length);
+    }
+    parts.forEach(({ model, batch }, i) => {
+      if (current(model)) batch.envelopeMask = masks[i];
+    });
+
+    // In each model's own frame, coloured as the element is.
+    const patchMeshes = new Map<ModelScene, MeshView[]>();
+    const inverse = new THREE.Matrix4();
+    let drawn = result.triangles;
+    for (const { part, vertex, positions: world } of extra.values()) {
+      const { model, batch } = parts[part];
+      inverse.copy(batch.mesh.matrixWorld).invert();
+      const local = new Float32Array(world.length);
+      for (let i = 0; i < local.length; i += 3) point.fromArray(world, i).applyMatrix4(inverse).toArray(local, i);
+      const n = new THREE.Vector3().fromBufferAttribute(batch.geometry.getAttribute("normal") as THREE.BufferAttribute, vertex);
+      const normals = new Float32Array(local.length);
+      for (let i = 0; i < normals.length; i += 3) n.toArray(normals, i);
+      const c = batch.baseColours.subarray(vertex * 4, vertex * 4 + 4);
+      // `mergeMeshes` scales a translucent alpha again: undo it once.
+      const alpha = batch.transparent && c[3] < 0.99 ? c[3] / TRANSLUCENT_OPACITY_SCALE : c[3];
+      const meshes = patchMeshes.get(model) ?? [];
+      meshes.push({
+        expressId: batch.entityIds[vertex],
+        positions: local,
+        normals,
+        indices: Uint32Array.from({ length: local.length / 3 }, (_, k) => k),
+        color: [c[0], c[1], c[2], alpha],
+        origin: [0, 0, 0],
+      });
+      patchMeshes.set(model, meshes);
+      drawn += local.length / 9;
+    }
+    result.drawnAfter = drawn;
+    for (const [model, meshes] of patchMeshes) {
+      for (const group of planBatches(meshes)) this.addEnvelopePatch(model, mergeMeshes(group, { edges: true }));
+    }
+
+    for (const model of new Set(parts.map((p) => p.model))) if (current(model)) this.reapplyVisibility(model);
+    this.markSectionCapsDirty();
+    return result;
+  }
+
+  /**
+   * One patch batch, built as `setModelGeometry` builds the model's own (an
+   * untextured one), so picking, selection, lenses and edges treat it alike.
+   */
+  private addEnvelopePatch(model: ModelScene, merged: MergedBatch) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(merged.positions, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(merged.normals, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(merged.colours, 4));
+    geometry.setIndex(new THREE.BufferAttribute(merged.indices, 1));
+    if (merged.edgeMask) geometry.setAttribute("aEdgeMask", new THREE.BufferAttribute(merged.edgeMask, 1));
+    const surfaceLayers = new Float32Array(merged.entityIds.length);
+    geometry.setAttribute("aSurfaceLayer", new THREE.BufferAttribute(surfaceLayers.slice(), 1));
+    geometry.computeBoundingSphere();
+    const fillMaterial = this.material(merged.transparent, false);
+    const mesh = new THREE.Mesh(geometry, fillMaterial);
+    mesh.castShadow = !merged.transparent;
+    mesh.receiveShadow = true;
+
+    const batchIndex = model.batches.length;
+    for (const [expressId, spans] of merged.spans) {
+      const existing = model.ranges.get(expressId) ?? [];
+      for (const span of spans) existing.push({ batch: batchIndex, ...span });
+      model.ranges.set(expressId, existing);
+    }
+    // Pushed onto the same array: a texture still decoding checks it by identity.
+    model.batches.push({
+      mesh,
+      geometry,
+      entityIds: merged.entityIds,
+      allIndices: merged.indices,
+      baseColours: merged.colours.slice(),
+      baseSurfaceLayers: surfaceLayers,
+      transparent: merged.transparent,
+      ownTexture: false,
+      fillMaterial,
+      envelopePatch: true,
+    });
+    model.group.add(mesh);
+    // Selection and highlights are painted per span: paint the new spans too.
+    this.repaintColours();
+  }
+
+  /** Take a model's patch batches away, and their spans with them. */
+  private removeEnvelopePatches(model: ModelScene) {
+    const first = model.batches.findIndex((b) => b.envelopePatch);
+    if (first < 0) return;
+    for (const batch of model.batches.splice(first)) {
+      model.group.remove(batch.mesh);
+      batch.geometry.dispose();
+      batch.fillMaterial.dispose();
+    }
+    for (const [expressId, spans] of model.ranges) {
+      const kept = spans.filter((span) => span.batch < first);
+      if (kept.length === 0) model.ranges.delete(expressId);
+      else if (kept.length !== spans.length) model.ranges.set(expressId, kept);
+    }
+  }
+
+  /**
+   * The envelope as it is drawn now, element by element: the triangles kept
+   * whole and the patches, of the elements still shown. Positions are in one
+   * frame for every model — `referenceModelId`'s own render frame (Y-up
+   * metres, before its RTC shift is added back) — so a federation exports
+   * where it is drawn. Null when no envelope has been computed.
+   */
+  getEnvelopeGeometry(referenceModelId: string): {
+    elements: Array<{ modelId: string; expressId: number; colour: [number, number, number, number]; positions: Float64Array }>;
+  } | null {
+    const reference = this.models.get(referenceModelId);
+    if (!reference) return null;
+    this.scene.updateMatrixWorld();
+    const toReference = new THREE.Matrix4().copy(reference.group.matrixWorld).invert();
+    const byElement = new Map<string, { modelId: string; expressId: number; colour: [number, number, number, number]; positions: number[] }>();
+    const point = new THREE.Vector3();
+    let computed = false;
+    for (const model of this.models.values()) {
+      if (!model.group.visible) continue;
+      const isVisible = model.visibility?.isVisible ?? (() => true);
+      const matrix = new THREE.Matrix4().multiplyMatrices(toReference, model.group.matrixWorld);
+      for (const batch of model.batches) {
+        if (!batch.envelopePatch && !batch.envelopeMask) continue;
+        computed = true;
+        const position = batch.geometry.getAttribute("position") as THREE.BufferAttribute;
+        const { allIndices, entityIds, envelopeMask } = batch;
+        for (let t = 0; t < allIndices.length / 3; t++) {
+          if (envelopeMask && envelopeMask[t] === 0) continue;
+          const first = allIndices[t * 3];
+          const expressId = entityIds[first];
+          if (!isVisible(expressId)) continue;
+          const key = `${model.modelId}#${expressId}`;
+          let element = byElement.get(key);
+          if (!element) {
+            const c = batch.baseColours;
+            element = {
+              modelId: model.modelId,
+              expressId,
+              colour: [c[first * 4], c[first * 4 + 1], c[first * 4 + 2], c[first * 4 + 3]],
+              positions: [],
+            };
+            byElement.set(key, element);
+          }
+          for (let k = 0; k < 3; k++) {
+            point.fromBufferAttribute(position, allIndices[t * 3 + k]).applyMatrix4(matrix);
+            element.positions.push(point.x, point.y, point.z);
+          }
+        }
+      }
+    }
+    if (!computed) return null;
+    return {
+      elements: [...byElement.values()].map((e) => ({ ...e, positions: Float64Array.from(e.positions) })),
+    };
+  }
+
+  /** Draw only the envelope (where computed), or everything again. */
+  setEnvelopeOnly(on: boolean) {
+    if (this.envelopeOnly === on) return;
+    this.envelopeOnly = on;
+    for (const model of this.models.values()) this.reapplyVisibility(model);
+  }
+
+  /** Forget the envelope and draw everything. */
+  clearEnvelope() {
+    for (const model of this.models.values()) {
+      this.removeEnvelopePatches(model);
+      for (const batch of model.batches) batch.envelopeMask = undefined;
+    }
+    const wasOn = this.envelopeOnly;
+    this.envelopeOnly = false;
+    if (wasOn) for (const model of this.models.values()) this.reapplyVisibility(model);
+  }
+
+  private reapplyVisibility(model: ModelScene) {
+    const { isVisible, isTranslucent } = model.visibility ?? { isVisible: () => true };
+    this.setEntityVisibility(model.modelId, isVisible, isTranslucent);
   }
 
   // -------------------------------------------------------------------------
@@ -2609,6 +2959,7 @@ export class ViewerRenderer {
 
     for (const span of spans) {
       const batch = model.batches[span.batch];
+      if (batch.envelopePatch) continue;
       const source = batch.geometry.getAttribute("position") as THREE.BufferAttribute;
       const unshared = batch.geometry.getAttribute("aEdgeMask") !== undefined;
 
@@ -2760,6 +3111,7 @@ export class ViewerRenderer {
     let vertexCount = 0;
 
     for (const batch of model.batches) {
+      if (batch.envelopePatch) continue;
       const positions = batch.geometry.getAttribute("position") as THREE.BufferAttribute;
       const normals = batch.geometry.getAttribute("normal") as THREE.BufferAttribute;
       const { allIndices, entityIds } = batch;

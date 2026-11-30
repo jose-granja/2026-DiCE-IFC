@@ -247,7 +247,8 @@
       "globeActive": "The 3D world context is on",
       "lens": "Lens",
       "lensActive": "A lens is on",
-      "validation": "Validation"
+      "validation": "Validation",
+      "envelope": "Envelope"
     },
     "clash": {
       "title": "Clash detection",
@@ -1766,7 +1767,8 @@
       "ids": "IDS verification",
       "clash": "Clash detection",
       "bcf": "BCF topics",
-      "validation": "IFC validation"
+      "validation": "IFC validation",
+      "envelope": "Building envelope"
     },
     "realistic": {
       "credit": "Textures:"
@@ -1855,6 +1857,50 @@
       "restart": "Clear and start again",
       "discarded": "Sketch closed — {count, plural, one {# mark} other {# marks}} discarded.",
       "undoDiscard": "Undo"
+    },
+    "envelopePanel": {
+      "loadModel": "Load a model to find its envelope.",
+      "intro": "The model's own triangles that can be seen from outside, found from the geometry alone: IsExternal is not read. The model is drawn from 96 directions, and every triangle that shows in any of them is part of the envelope.",
+      "openingWidthLabel": "Ignore openings narrower than",
+      "openingWidthHint": "Windows, doors and gaps narrower than this count as closed, so the inside does not show through them. Wider openings (gates, passages, courtyards) stay open. At 0 every opening is open.",
+      "allOpen": "none (all open)",
+      "metres": "{value} m",
+      "compute": "Find envelope",
+      "recompute": "Recompute",
+      "cancel": "Cancel",
+      "clear": "Clear",
+      "progress": "Finding the envelope",
+      "progressValue": "{percent}% done",
+      "error": "The envelope could not be computed: {message}",
+      "showOnly": "Show only the envelope",
+      "triangles": "Kept whole",
+      "ofTotal": "{count} of {total}",
+      "elements": "Exterior elements",
+      "computedWith": "Openings ignored below",
+      "stale": "The sliders have changed since this was computed.",
+      "selectElements": "Select exterior elements",
+      "visibilityHint": "Hidden elements neither count nor block the view: hide the terrain, spaces or anything else that should not wrap the building, then recompute.",
+      "minShareLabel": "Keep a triangle whole when at least",
+      "minShareHint": "of its area is seen from outside in some view. A triangle seen less than that (a floor slab whose edge sticks out past the façade as a ledge) is replaced by a patch: just its visible part, cut into small pieces in its own plane and colour. At 0 every triangle seen is kept whole.",
+      "noPatches": "any part (no patches)",
+      "replaced": "Patched",
+      "replacedValue": "{count} triangles → {pieces} pieces",
+      "computedShare": "Kept whole from",
+      "exportIfc": "Export IFC",
+      "exportGlb": "Export GLB",
+      "exportHint": "The envelope as drawn now (kept triangles and patches, hidden elements left out), one object per element carrying only its IFC class. IFC is IFC 4.3 in the model's own coordinates; GLB is centred, with the matrices to those coordinates and to the map in the scene's extras; CityJSON 2.0 and CityGML 2.0 are one LoD3 building, its surfaces typed (wall, roof, ground, window, door…) and in map coordinates.",
+      "straightEdges": "Straight patch edges",
+      "straightEdgesHint": "Where a wall or anything else meets the patched surface, the patch ends on that line instead of in steps.",
+      "simplify": "Simplify flat surfaces",
+      "simplifyHint": "Neighbouring triangles of one element, in one plane and one colour, are merged into as few as cover the same surface. Every corner stays where it was; a surface that cannot be merged exactly keeps its triangles.",
+      "drawn": "Envelope triangles",
+      "drawnValue": "{before} → {after}",
+      "georefMapConversion": "Georeferenced in {crs}, from the model's IfcMapConversion: the IFC gets an IfcProjectedCRS and an IfcMapConversion, the GLB a matrix to easting, northing and height.",
+      "georefSite": "Georeferenced in {crs}, worked out from the site's latitude and longitude (the model has no IfcMapConversion), turned to its true north.",
+      "georefAssumedCrs": "The model names no CRS, so the default one is assumed.",
+      "georefNone": "The model has no georeferencing: both files are in its own coordinates only. Georeference it in the Geo tab first to export it on the map.",
+      "exportCityJson": "Export CityJSON",
+      "exportCityGml": "Export CityGML"
     }
   },
   "idsCreate": {
