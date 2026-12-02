@@ -1192,6 +1192,17 @@ and are drawn as points. They are listed under the model list, in the Models tab
   loads a build served from `public/laz-perf/` instead — bundled by
   `scripts/copy-cesium-assets.mts`, which `prebuild`/`predev` run. A LAZ that
   will not open on a fresh checkout usually means that script has not run.
+- **E57 is read by our own source too** (`lib/pointcloud/e57-source.ts`). The
+  package decodes each DataPacket's bytestreams from bit 0, but libE57-based
+  writers (Leica among them) cut one continuous bitstream into packets by bytes,
+  so a 30-bit value runs on into the next packet: read per packet, a Leica
+  station comes out as noise ±500 m wide, or does not open. Ours keeps a buffer
+  per bytestream across packets and stops at each section's end; the header and
+  XML parsers, the pose/origin-offset placement and the file-global stride
+  phase are the package's. It drops records with `cartesianInvalidState = 2`
+  (no return), which the package keeps at the scanner's origin — a fifth of
+  `parking-lot-updated.e57`, piled on each station. `e57-fixture.ts` writes such
+  multi-packet scans.
 - **Edge shading (eye-dome lighting) is on by default**, as on ifclite.com, and
   points start at 4 px. A scan has no normals to light, so `point-edl.ts` shades
   by depth instead (Potree's formula): the clouds are drawn alone into an

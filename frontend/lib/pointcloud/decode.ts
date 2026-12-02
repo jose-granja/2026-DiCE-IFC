@@ -21,7 +21,6 @@
 
 import {
   AsciiPointsStreamingSource,
-  E57StreamingSource,
   LasStreamingSource,
   PcdStreamingSource,
   PlyStreamingSource,
@@ -30,6 +29,7 @@ import {
 
 import { createLazSource, type LazPerfLoader } from "./laz";
 import { prepareE57 } from "./e57";
+import { createE57Source } from "./e57-source";
 import type { PointCloudFormat } from "./formats";
 import type { PointSource } from "./source";
 
@@ -82,7 +82,7 @@ function makeSource(
     case "pcd":
       return new PcdStreamingSource(blob, options);
     case "e57":
-      return new E57StreamingSource(blob, options);
+      return createE57Source(blob, { stride, originOffset });
     case "pts":
     case "xyz":
       return new AsciiPointsStreamingSource(blob, format, options);

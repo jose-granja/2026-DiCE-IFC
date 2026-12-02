@@ -4,17 +4,109 @@ export type Scan = {
   points: Triple[];
   translation?: Triple;
   rotation?: [number, number, number, number];
+  /**
+   * Bit-packed cartesian instead of doubles: ScaledInteger of `bits` bits at
+   * `scale` metres, plus an 11-bit `rowIndex` nothing reads. Written as libE57
+   * does — each field one continuous bitstream, cut into `packets` packets by
+   * bytes, not records — so a record's bits run on into the next packet.
+   */
+  packed?: { bits: number; scale: number; packets: number };
+  /** 0–255 per channel, as 8-bit Integers. `packed` only. */
+  colours?: Triple[];
+  /** 0–1, as a 15-bit ScaledInteger. `packed` only. */
+  intensities?: number[];
+  /** `cartesianInvalidState` (0–2) per point. `packed` only. */
+  invalid?: number[];
 };
+
+type Field = { xml: string; stream: Uint8Array };
+
+/** Unsigned values of `bits` bits each, least significant bit first, as E57 packs them. */
+function bitpack(values: number[], bits: number) {
+  const out = new Uint8Array(Math.ceil((values.length * bits) / 8));
+  let at = 0;
+  for (const value of values) {
+    for (let bit = 0; bit < bits; bit += 1, at += 1) {
+      if (Math.floor(value / 2 ** bit) % 2) out[at >>> 3] |= 1 << (at & 7);
+    }
+  }
+  return out;
+}
+
+function fields(scan: Scan): Field[] {
+  const { points, packed } = scan;
+  const axes = ["cartesianX", "cartesianY", "cartesianZ"];
+  if (!packed) {
+    return axes.map((name, axis) => {
+      const stream = new Uint8Array(points.length * 8);
+      points.forEach((point, index) => new DataView(stream.buffer).setFloat64(index * 8, point[axis], true));
+      return { xml: `<${name} type="Float" precision="double"/>`, stream };
+    });
+  }
+  const min = -(2 ** (packed.bits - 1));
+  const max = 2 ** (packed.bits - 1) - 1;
+  const integer = (name: string, minimum: number, maximum: number, stored: number[], bits: number): Field => ({
+    xml: `<${name} type="Integer" minimum="${minimum}" maximum="${maximum}"/>`,
+    stream: bitpack(stored, bits),
+  });
+  const result: Field[] = axes.map((name, axis) => ({
+    xml: `<${name} type="ScaledInteger" minimum="${min}" maximum="${max}" scale="${packed.scale}" offset="0"/>`,
+    stream: bitpack(points.map((point) => Math.round(point[axis] / packed.scale) - min), packed.bits),
+  }));
+  if (scan.intensities) {
+    result.push({
+      xml: `<intensity type="ScaledInteger" minimum="0" maximum="32767" scale="${1 / 32767}" offset="0"/>`,
+      stream: bitpack(scan.intensities.map((value) => Math.round(value * 32767)), 15),
+    });
+  }
+  if (scan.colours) {
+    ["colorRed", "colorGreen", "colorBlue"].forEach((name, channel) => {
+      result.push(integer(name, 0, 255, scan.colours!.map((colour) => colour[channel]), 8));
+    });
+  }
+  result.push(integer("rowIndex", 0, 2047, points.map((_, index) => index % 2048), 11));
+  if (scan.invalid) result.push(integer("cartesianInvalidState", 0, 2, scan.invalid, 2));
+  return result;
+}
+
+/** DataPackets: every stream cut into `count` byte ranges, one per packet, like libE57's writer. */
+function packets(streams: Uint8Array[], count: number) {
+  const chunks = streams.map((stream) => Math.ceil(stream.length / count));
+  const result: Uint8Array[] = [];
+  for (let packet = 0; packet < count; packet += 1) {
+    const parts = streams.map((stream, i) => stream.subarray(packet * chunks[i], (packet + 1) * chunks[i]));
+    const payload = parts.reduce((sum, part) => sum + part.length, 0);
+    const length = Math.ceil((6 + streams.length * 2 + payload) / 4) * 4;
+    if (length > 65536) throw new Error("Fixture packet too large");
+    const bytes = new Uint8Array(length);
+    const view = new DataView(bytes.buffer);
+    view.setUint8(0, 1);
+    view.setUint16(2, length - 1, true);
+    view.setUint16(4, streams.length, true);
+    let at = 6 + streams.length * 2;
+    parts.forEach((part, i) => {
+      view.setUint16(6 + i * 2, part.length, true);
+      bytes.set(part, at);
+      at += part.length;
+    });
+    result.push(bytes);
+  }
+  return result;
+}
 
 export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; description?: string } = {}): Uint8Array<ArrayBuffer> {
   const pageSize = 1024;
   const payload = pageSize - 4;
   const physical = (logical: number) => Math.floor(logical / payload) * pageSize + logical % payload;
+  const layouts = scans.map((scan) => {
+    const scanFields = fields(scan);
+    return { fields: scanFields, packets: packets(scanFields.map((field) => field.stream), scan.packed?.packets ?? 1) };
+  });
   // Reserve room for metadata before data when exercising that legal layout.
   let cursor = options.xmlFirst ? payload * 8 : 48;
-  const offsets = scans.map(({ points }) => {
+  const offsets = layouts.map((layout) => {
     const offset = cursor;
-    cursor += 32 + 12 + points.length * 24;
+    cursor += 32 + layout.packets.reduce((sum, packet) => sum + packet.length, 0);
     return offset;
   });
   const floats = (names: string[], values: number[]) => names.map((name, i) => `<${name} type="Float">${values[i]}</${name}>`).join("");
@@ -30,9 +122,7 @@ export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; descrip
         </pose>` : ""}
         <points type="CompressedVector" fileOffset="${physical(offsets[index])}" recordCount="${scan.points.length}">
           <prototype type="Structure">
-            <cartesianX type="Float" precision="double"/>
-            <cartesianY type="Float" precision="double"/>
-            <cartesianZ type="Float" precision="double"/>
+            ${layouts[index].fields.map((field) => field.xml).join("\n            ")}
           </prototype><codecs type="Vector" allowHeterogeneousChildren="1"/>
         </points>
       </vectorChild>`).join("")}
@@ -50,20 +140,16 @@ export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; descrip
   view.setBigUint64(40, BigInt(pageSize), true);
   logical.set(xml, xmlOffset);
 
-  scans.forEach(({ points }, scanIndex) => {
+  layouts.forEach((layout, scanIndex) => {
     const section = offsets[scanIndex];
-    const packet = section + 32;
-    const packetLength = 12 + points.length * 24;
+    let at = section + 32;
     view.setUint8(section, 1);
-    view.setBigUint64(section + 8, BigInt(32 + packetLength), true);
-    view.setBigUint64(section + 16, BigInt(physical(packet)), true);
-    view.setUint8(packet, 1);
-    view.setUint16(packet + 2, packetLength - 1, true);
-    view.setUint16(packet + 4, 3, true);
-    for (let axis = 0; axis < 3; axis += 1) {
-      view.setUint16(packet + 6 + axis * 2, points.length * 8, true);
-      points.forEach((point, index) => view.setFloat64(packet + 12 + (axis * points.length + index) * 8, point[axis], true));
+    view.setBigUint64(section + 16, BigInt(physical(at)), true);
+    for (const packet of layout.packets) {
+      logical.set(packet, at);
+      at += packet.length;
     }
+    view.setBigUint64(section + 8, BigInt(at - section), true);
   });
 
   const bytes = new Uint8Array(physicalSize);
