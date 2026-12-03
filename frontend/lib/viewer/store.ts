@@ -17,6 +17,7 @@ import { useFacetSelectionStore } from "./facet-selection-store";
 import { useGisAreaStore } from "./gis-area-store";
 
 import type { SignatureSummary } from "@/lib/signing/summary";
+import type { ComparisonView } from "@/lib/compare/view";
 
 import type {
   CoordinateInfo,
@@ -168,6 +169,14 @@ type ViewerState = {
   } | null;
 
   /**
+   * What a model comparison draws (`lib/compare/`, applied by `CompareSync`):
+   * the newer model's added and modified elements coloured, its unchanged
+   * ones ghosted, and of the older model only what was deleted. A view like
+   * the lens, and in its place while it is on; null with no comparison.
+   */
+  compareView: ComparisonView | null;
+
+  /**
    * What a click in the viewport does. Selecting and every measuring mode
    * consume the primary click, so only one can be live — the mode is
    * explicit rather than modified by a held key, which would be invisible to
@@ -258,6 +267,7 @@ type ViewerState = {
   /** Null clears the filter; a set narrows visibility to exactly those refs. */
   setFacetVisible: (keys: Set<string> | null) => void;
   setLensView: (view: ViewerState["lensView"]) => void;
+  setCompareView: (view: ComparisonView | null) => void;
   clearIsolation: () => void;
   resetVisibility: () => void;
   isVisible: (ref: EntityRef) => boolean;
@@ -365,6 +375,7 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
   typeFilter: new Set(),
   facetVisible: null,
   lensView: null,
+  compareView: null,
   tool: "select",
   sectionPlanes: [],
   sectionCapStyle: DEFAULT_SECTION_CAP_STYLE,
@@ -554,13 +565,19 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
     if (state.facetVisible && !state.facetVisible.has(key)) return false;
 
     if (state.isolated) return state.isolated.has(key);
-    if (state.lensView?.hidden.has(key)) return false;
+    // A comparison stands in for the lens while it is on.
+    const compare = state.compareView;
+    if (compare) {
+      if (compare.hidden.has(key)) return false;
+      if (ref.modelId === compare.baseModelId && !compare.baseShown.has(key)) return false;
+    } else if (state.lensView?.hidden.has(key)) return false;
     const category = typeVisibilityCategory(state.entityTypeByRef.get(key));
     if (category && !state.typeVisibility[category]) return false;
     return !state.hidden.has(key);
   },
 
   setLensView: (lensView) => set({ lensView }),
+  setCompareView: (compareView) => set({ compareView }),
 
   setColouring: (entries) =>
     set((state) => {

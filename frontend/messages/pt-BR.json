@@ -1,0 +1,3175 @@
+{
+  "app": {
+    "name": "DiCE-IFC",
+    "tagline": "Uma ferramenta BIM que nunca envia seus modelos",
+    "description": "Visualização e federação de IFC, georreferenciamento, criação e validação de IDS, gestão de BCF e assinatura qualificada com o Cartão de Cidadão. Tudo é processado no seu navegador.",
+    "seeWhatLeaves": "o que realmente sai do seu dispositivo",
+    "metaDescription": "Ferramenta BIM baseada no navegador: visualização e federação de IFC, georreferenciamento, criação e validação de IDS, gestão de BCF e assinatura qualificada com o Cartão de Cidadão. Os modelos nunca saem do seu dispositivo."
+  },
+  "privacy": {
+    "badge": "Processado localmente — nada é enviado",
+    "badgeTitle": "O que sai do seu dispositivo",
+    "pageTitle": "O que sai do seu dispositivo",
+    "intro": "Esta página é exaustiva de propósito. Se o DiCE-IFC algum dia enviar algo que não conste desta lista, é um bug — por favor, informe-o.",
+    "sent": "Tudo o que é enviado",
+    "notSent": "Tudo o que não é",
+    "enforcement": "Como isso é garantido",
+    "columns": {
+      "what": "O quê",
+      "when": "Quando",
+      "where": "Para onde",
+      "why": "Por quê"
+    },
+    "localTitle": "Fica na sua máquina, mas sai da aba",
+    "localIntro": "Um navegador não consegue se comunicar com um cartão inteligente, por isso assinar implica um salto para fora da aba. Leva metadados da assinatura com resumos criptográficos dos documentos e não vai além do loopback.",
+    "leaves": [
+      {
+        "what": "O texto de pesquisa no dicionário e os nomes de classes IFC que sua especificação já menciona — IFCWALL, e nunca um valor",
+        "when": "Apenas no editor de IDS, e apenas depois de você escolher um dicionário bSDD. Nada vem selecionado por padrão",
+        "where": "O buildingSMART Data Dictionary (api.bsdd.buildingsmart.org), por meio da API desta aplicação como proxy",
+        "why": "Para sugerir os conjuntos de propriedades, os nomes de propriedades e os valores permitidos de uma classe, para que uma especificação não deixe silenciosamente de se aplicar a qualquer coisa por causa de um erro de digitação. O bSDD não envia cabeçalhos CORS, por isso a requisição passa pela API desta aplicação — o que também significa que o bSDD vê o endereço desta instância, e não o seu. As consultas partem de uma classe que você já nomeou, não de cada tecla digitada. Nenhum modelo, arquivo IDS ou valor de propriedade é enviado, e o editor funciona normalmente com o bSDD inacessível."
+      },
+      {
+        "what": "Blocos de mapa, terreno e edifícios 3D",
+        "when": "Só quando você ativa o contexto 3D do mundo na aba GIS (um projeto restaurado pergunta antes), e só se esta instância tiver um token do Cesium ion",
+        "where": "Cesium ion (api.cesium.com, assets.ion.cesium.com), que também entrega o mapa 2D do Google Maps (rodoviário ou satélite); o Google (tile.googleapis.com) só quando você escolhe Google Photorealistic 3D",
+        "why": "Para mostrar o modelo no seu local real: terreno, edifícios do OSM e um mapa rodoviário ou imagem de satélite por baixo. As requisições de blocos revelam aproximadamente para onde você está olhando — ou seja, onde fica o edifício — e ficam associadas ao token ion desta instância. O mapa do Google é solicitado por meio do ion, de modo que o Google não é contatado diretamente para ele; escolher “Sem mapa” deixa só o terreno. Os créditos do ion e do Google, com o logotipo do Google, permanecem na tela enquanto os dados deles são exibidos. Nenhuma geometria, propriedade ou arquivo do modelo é enviado."
+      },
+      {
+        "what": "Uma requisição da lista da biblioteca de texturas e, depois, das texturas escolhidas para os materiais do modelo, pelos seus identificadores. Elas mostram quais texturas foram pedidas, nunca o nome de um material, uma cor ou qualquer outra coisa do modelo",
+        "when": "Só enquanto Materiais realistas estiver ativado nas configurações de Visualização do visualizador (desativado sempre que o visualizador abre; ativado de novo ao abrir um projeto salvo com a opção ativada)",
+        "where": "O próprio servidor deste site (/texture-library/), que hospeda as texturas; nenhum terceiro",
+        "why": "Para mostrar o modelo com texturas reais. A biblioteca é um conjunto selecionado de texturas CC0 da Poly Haven e da ambientCG, preparado e hospedado por esta instância. A aplicação lê a lista, escolhe no navegador uma textura para cada material pelo nome dele e pela cor que o modelo lhe dá, e só então baixa as texturas escolhidas com seus mapas de relevo e rugosidade. O servidor vê quais texturas foram pedidas, como para qualquer arquivo que ele sirva, mas não o modelo."
+      },
+      {
+        "what": "Uma requisição dos nomes das propriedades IFC no idioma da interface: indica o idioma (pt-PT ou en) e nada mais",
+        "when": "Uma vez por visita, quando o painel de propriedades é exibido",
+        "where": "O próprio servidor desta aplicação (/api/bsdd/property-names), que os pede ao Dicionário de Dados da buildingSMART (bSDD) no máximo uma vez por dia",
+        "why": "Para identificar cada propriedade IFC padronizada (FireRating) com seu nome no bSDD no idioma da interface (Classe de Resistência ao Fogo, ou Fire Rating em inglês). O bSDD não envia cabeçalhos CORS, por isso é o servidor desta aplicação que os pede, enviando o endereço do dicionário IFC e o idioma; o bSDD vê o endereço desta instância, e não o seu. Nenhum modelo, elemento ou valor de propriedade é enviado, e com o bSDD inacessível os nomes IFC são exibidos como sempre."
+      },
+      {
+        "what": "O hash SHA-256 do valor da própria assinatura (nunca um arquivo) e um número aleatório",
+        "when": "Apenas quando você assina com “Adicionar um carimbo de tempo” marcado, e só se esta instância tiver uma autoridade de carimbo de tempo configurada",
+        "where": "O próprio servidor desta aplicação, que o encaminha para a autoridade de carimbo de tempo configurada (/api/tsa)",
+        "why": "Um carimbo de tempo é a declaração assinada de um terceiro de que a assinatura existia em um dado momento — é o que permite verificar uma assinatura depois que seu certificado expirou. As autoridades de carimbo de tempo não enviam cabeçalhos CORS e as pagas exigem credenciais que não podem chegar a um navegador, por isso a requisição passa pelo servidor desta aplicação. O hash é da assinatura, que por sua vez é uma assinatura sobre resumos: não diz nada sobre seu modelo, nenhum nome de arquivo o acompanha e o servidor nunca o armazena nem o registra. A autoridade vê o endereço desta instância, não o seu."
+      },
+      {
+        "what": "O hash SHA-256 do valor da própria assinatura (nunca um arquivo) e um número aleatório",
+        "when": "Apenas quando você marca “Adicionar um carimbo de tempo” com o serviço do Cartão de Cidadão como origem — ele vem desmarcado — e só se o companion de assinatura no seu computador puder encaminhá-lo (versão 0.2 ou posterior)",
+        "where": "O serviço de carimbo de tempo do Cartão de Cidadão (ts.cartaodecidadao.pt), enviado pelo companion de assinatura a partir do seu computador — não pelo servidor desta aplicação",
+        "why": "É o serviço gratuito de carimbo de tempo que o aplicativo Autenticação.gov usa. Ele permite 20 requisições a cada 20 minutos por solicitante e bloqueia por 24 horas quem pedir mais, por isso a requisição precisa sair do seu computador, como a do aplicativo Autenticação.gov: se fosse feita a partir do servidor desta aplicação, todos os usuários compartilhariam a mesma cota. O companion conta suas próprias requisições e para antes do limite. Ele só encaminha uma requisição para um hash, para esse único endereço, e o serviço vê o endereço do seu computador. A requisição trafega por HTTP simples, como o serviço a oferece; a resposta é assinada pelo serviço e verificada no seu navegador."
+      },
+      {
+        "what": "URL do serviço WFS/WMS, camada selecionada e limites da área solicitada",
+        "when": "Apenas depois de você escolher Ler camadas ou Carregar camada selecionada em Modelo de contexto",
+        "where": "O serviço público que você escolher, por meio do proxy somente leitura /api/ogc desta aplicação",
+        "why": "Para baixar elementos de contexto ou uma imagem de mapa ao redor do modelo. O provedor recebe a área solicitada e o endereço IP da instância. Não são enviados geometria, propriedades ou arquivos do modelo. Abrir um projeto salvo usa a cópia salva da camada sem contatar o serviço."
+      },
+      {
+        "what": "Sinais sobre seu navegador e dispositivo, e o resultado de um pequeno desafio",
+        "when": "Só se esta instância ativar a verificação humana: uma vez ao abrir o site pela primeira vez e de novo quando seu passe expirar (24 horas por padrão)",
+        "where": "Cloudflare Turnstile (challenges.cloudflare.com), carregado apenas na página de verificação; depois, o servidor desta aplicação confirma o resultado com a Cloudflare",
+        "why": "Para manter bots e coleta automatizada de dados fora do site e de seus serviços. A Cloudflare vê seu endereço IP e as características do navegador durante a verificação; esta aplicação envia a ela apenas o código de uso único da verificação, nunca o seu endereço. Nenhum modelo, conjunto de tópicos, especificação ou arquivo está envolvido, e a página de verificação é a única que carrega algo da Cloudflare."
+      }
+    ],
+    "localOnly": [
+      {
+        "what": "Metadados da assinatura com resumos criptográficos dos documentos e o certificado de assinatura — e, em uma assinatura dentro de um arquivo IFC, o motivo e o local que você digitou, se houver",
+        "where": "O companion de assinatura do DiCE-IFC, em http://127.0.0.1",
+        "why": "A chave de assinatura está no seu Cartão de Cidadão, e um navegador não consegue se comunicar com um cartão inteligente. O companion entrega o resumo ao cartão e devolve a assinatura. Ele não tem nenhum endpoint que aceite um documento e recusa tudo o que for maior que alguns kilobytes. Cada requisição precisa trazer um token que o companion gera de novo sempre que é iniciado, e ele só o entrega à origem desta própria aplicação — é por isso que você nunca precisa copiar nenhum, e por isso outra página web não pode usá-lo para comandar seu cartão."
+      }
+    ],
+    "never": [
+      "Modelos IFC — geometria, propriedades, quantidades, classificações, tudo",
+      "Conjuntos de tópicos BCF, comentários, pontos de vista ou capturas",
+      "Especificações IDS, criadas aqui ou importadas",
+      "Resultados de validação, relatórios e as entidades que falharam",
+      "Pontos de controle e parâmetros detalhados de georreferenciamento; apenas a área solicitada é enviada quando você carrega explicitamente contexto online",
+      "Seu PIN de Assinatura — é o middleware Autenticação.gov que o pede, não esta aplicação",
+      "Sua chave privada — ela nunca sai do Cartão de Cidadão",
+      "O valor da assinatura e o contêiner assinado"
+    ],
+    "enforce1": "Os arquivos são lidos com a File System Access API ou por arrastar e soltar, analisados por WebAssembly dentro de Web Workers, armazenados em cache no Origin Private File System (uma área isolada por site que nenhum outro site e nenhum servidor consegue ler) e renderizados por WebGPU ou WebGL. Tudo isso é local ao navegador por construção.",
+    "enforce2": "Além disso, o código proíbe passar um File, Blob ou ArrayBuffer a qualquer chamada de rede — uma regra de lint faz o build falhar se alguém tentar — e uma Content-Security-Policy bloqueia conexões a origens que não sejam a da própria aplicação, os provedores de mapa e 3D configurados e o companion de assinatura em loopback. O bSDD é acessado por meio do servidor desta aplicação, e não a partir da aba, de modo que esse serviço nunca vê seu navegador nem seu endereço. Não há conta nem banco de dados de projetos, e o processamento dos modelos permanece no navegador. Os downloads WFS/WMS usam o proxy OGC somente leitura da mesma origem; destinos locais e de redes privadas, redirecionamentos e operações de escrita são recusados.",
+    "enforce3": "A assinatura funciona da mesma forma. O hash do documento é calculado no navegador; apenas os metadados da assinatura com resumos e o certificado de assinatura são entregues ao companion local. O middleware Autenticação.gov calcula o hash dos metadados conforme exigido pelo cartão. É ele que pede diretamente seu PIN de Assinatura — esta aplicação não tem campo de PIN e nunca vê nenhum. O navegador monta o contêiner assinado ou o IFC com a assinatura incorporada e o disponibiliza para download.",
+    "enforce4": "Limpar os dados do site remove o cache OPFS e todos os rascunhos armazenados nele.",
+    "metaDescription": "Exatamente quais dados o DiCE-IFC envia pela rede, e quais dados nunca envia.",
+    "operatorTitle": "Quem é responsável",
+    "operatorText": "{name} opera esta instância e é responsável pelo tratamento descrito nesta página. Contato:",
+    "rights": "Você tem os direitos que o RGPD lhe confere sobre os dados pessoais mantidos a seu respeito: acesso, retificação, exclusão e oposição, e o direito de apresentar reclamação a uma autoridade de controle (em Portugal, a CNPD, cnpd.pt). Os únicos dados pessoais que esta instância normalmente mantém são os que constam dos registros de acesso do servidor.",
+    "serverTitle": "No servidor",
+    "serverText": "Como qualquer site, o servidor que entrega esta aplicação vê seu endereço IP e as páginas que você solicita, e mantém registros de acesso comuns para segurança e detecção de falhas. Eles são mantidos por quem opera esta instância, pelo tempo que sua própria política indicar. Nunca contêm um modelo, um conjunto de tópicos ou uma especificação: esses nunca são enviados.",
+    "storageTitle": "Cookies e armazenamento local",
+    "storage": [
+      "Um cookie, dice-locale, lembra se você escolheu português ou inglês. Ele é necessário para que essa escolha seja mantida e não contém identificador.",
+      "Quando a verificação humana está ativa, um segundo cookie, dice_human_pass, registra que este navegador passou por ela e até quando. Ele não contém nenhum identificador, e os scripts da página não conseguem lê-lo.",
+      "O armazenamento do navegador guarda seu tema, a largura dos painéis, a matriz de conflitos e as configurações salvas, além do trabalho em rascunho no Origin Private File System. Tudo fica no seu navegador; limpar os dados do site remove isso.",
+      "Salvar um projeto grava os arquivos que você abriu e um project.json com suas configurações em uma pasta que você escolhe no seu computador (ou em um único download .zip, quando o navegador não consegue gravar pastas). Abrir um projeto lê apenas a pasta que você escolher. Já Salvar mantém o mesmo projeto no armazenamento privado deste navegador, copiando os arquivos que o navegador não consiga reabrir sozinho. Nada disso envia dados pela rede.",
+      "Não há cookies de análise, publicidade ou rastreamento."
+    ]
+  },
+  "nav": {
+    "menu": "Abrir navegação",
+    "closeMenu": "Fechar navegação",
+    "navigation": "Navegação",
+    "language": "Idioma",
+    "whatLeaves": "O que sai do meu dispositivo?",
+    "theme": "Tema",
+    "loading": "Carregando…",
+    "about": "Sobre"
+  },
+  "modules": {
+    "signIfcEmbedded": {
+      "title": "Assinar no IFC",
+      "description": "Assinar e verificar um IFC com a assinatura incorporada no arquivo"
+    },
+    "viewer": {
+      "title": "Visualizador",
+      "description": "Carregar, federar e validar modelos IFC"
+    },
+    "georef": {
+      "title": "Georreferenciamento",
+      "description": "Validar e posicionar um modelo no mapa"
+    },
+    "idsCreate": {
+      "title": "IDS — Criar",
+      "description": "Criar uma especificação IDS 1.0"
+    },
+    "idsValidate": {
+      "title": "IDS — Validar",
+      "description": "Verificar modelos com base em um IDS e exportar BCF"
+    },
+    "bcf": {
+      "title": "BCF",
+      "description": "Ler, editar e mesclar conjuntos de tópicos BCF"
+    },
+    "signIfc": {
+      "title": "Assinar IFC",
+      "description": "Assinar modelos com o Cartão de Cidadão"
+    },
+    "signBcf": {
+      "title": "Assinar BCF",
+      "description": "Assinar conjuntos de tópicos com o Cartão de Cidadão"
+    },
+    "verify": {
+      "title": "Verificar",
+      "description": "Verificar um contêiner assinado, offline"
+    },
+    "signingSetup": {
+      "title": "Configuração de assinatura",
+      "description": "O que precisa estar instalado para assinar"
+    }
+  },
+  "auth": {
+    "signInOnlyNotice": "Apenas para login. Seus modelos nunca chegam a este servidor.",
+    "signInTitle": "Entrar",
+    "signInDescription": "A conta serve apenas para os metadados dos projetos e para o registro de auditoria das assinaturas. A ferramenta em si roda inteiramente no seu navegador.",
+    "signUpTitle": "Criar conta",
+    "signUpDescription": "Armazenamos seu nome e e-mail. Nunca armazenamos seus modelos, tópicos ou especificações.",
+    "email": "E-mail",
+    "password": "Senha",
+    "confirmPassword": "Confirmar senha",
+    "firstName": "Nome",
+    "lastName": "Sobrenome",
+    "forgotPassword": "Esqueceu sua senha?",
+    "createAccount": "Criar conta",
+    "haveAccount": "Já tem uma conta? Entrar",
+    "backToSignIn": "Voltar para o login",
+    "resetTitle": "Redefinir sua senha",
+    "resetDescription": "Enviaremos um link por e-mail para você definir uma nova senha.",
+    "resetSent": "Se esse e-mail tiver uma conta, o link de redefinição está a caminho.",
+    "newPassword": "Nova senha",
+    "passwordHint": "Pelo menos 8 caracteres.",
+    "signInAction": "Entrar",
+    "signingIn": "Entrando…",
+    "signedIn": "Login efetuado.",
+    "signInFailed": "Ocorreu um erro ao entrar.",
+    "fixErrors": "Corrija os erros do formulário.",
+    "emailPlaceholder": "voce@exemplo.com",
+    "creatingAccount": "Criando sua conta…",
+    "accountCreated": "Conta criada — verifique seu e-mail para ativá-la.",
+    "createFailed": "Ocorreu um erro ao criar a conta.",
+    "creating": "Criando…",
+    "sending": "Enviando…",
+    "sendResetLink": "Enviar link de redefinição",
+    "sendFailed": "Ocorreu um erro ao enviar o e-mail.",
+    "linkIncomplete": "O link está incompleto",
+    "requestNewLink": "Solicitar um novo link",
+    "chooseNewPassword": "Escolha uma nova senha",
+    "confirmNewPassword": "Confirmar a nova senha",
+    "settingPassword": "Definindo a nova senha…",
+    "passwordUpdated": "Senha atualizada — você já pode entrar.",
+    "resetFailed": "Ocorreu um erro ao redefinir a senha.",
+    "saving": "Salvando…",
+    "setPassword": "Definir senha"
+  },
+  "signing": {
+    "cardOnly": "Apenas o Cartão de Cidadão físico é aceito.",
+    "cmdNotSupported": "A Chave Móvel Digital não é suportada. Para assinar com CMD, use o aplicativo oficial Autenticação.gov.",
+    "pinNotice": "O PIN de Assinatura é solicitado pelo middleware do Cartão de Cidadão. Esta aplicação nunca vê nem armazena seu PIN.",
+    "setupTitle": "Preparar a assinatura",
+    "checkReader": "Leitor de cartões",
+    "checkMiddleware": "Middleware Autenticação.gov",
+    "checkExtension": "Extensão do navegador",
+    "checkNativeHost": "Companion local",
+    "checkCard": "Cartão inserido"
+  },
+  "errors": {
+    "generic": "Algo deu errado.",
+    "fixForm": "Corrija os erros do formulário.",
+    "webgpuMissing": "Este navegador não suporta WebGPU; será usado o modo WebGL, mais lento com modelos grandes."
+  },
+  "viewer": {
+    "mobile": {
+      "tools": "Ferramentas",
+      "properties": "Propriedades",
+      "close": "Fechar painel",
+      "closeTools": "Fechar painel de ferramentas",
+      "closeProperties": "Fechar painel de propriedades"
+    },
+    "header": {
+      "title": "Visualizador",
+      "description": "Carregue vários modelos IFC e coordene-os em uma só vista. A seleção, a visibilidade e as cores são compartilhadas com o validador IDS e o gerenciador BCF."
+    },
+    "tabs": {
+      "models": "Modelos",
+      "structure": "Estrutura",
+      "filters": "Filtros",
+      "quantities": "Quantitativos",
+      "geo": "Geo",
+      "gis": "GIS",
+      "section": "Corte",
+      "measure": "Medir",
+      "ids": "IDS",
+      "bcf": "BCF",
+      "clash": "Conflitos",
+      "filtersActive": "{count, plural, one {# valor de filtro ativo} other {# valores de filtro ativos}} — abra a aba para alterá-los ou limpá-los",
+      "globeActive": "O contexto 3D do mundo está ativo",
+      "lens": "Vista",
+      "lensActive": "Há uma vista ativa",
+      "validation": "Validação",
+      "envelope": "Envoltória",
+      "compare": "Comparar",
+      "compareActive": "Há uma comparação de modelos em andamento"
+    },
+    "clash": {
+      "title": "Detector de conflitos",
+      "loadModel": "Carregue pelo menos um modelo para detectar conflitos.",
+      "run": "Executar",
+      "running": "Executando…",
+      "stop": "Parar",
+      "importMatrix": "Importar matriz (.xlsx)",
+      "exportMatrix": "Exportar matriz (.xlsx)",
+      "clearResults": "Limpar resultados",
+      "matrixImported": "Importados {groups, plural, one {# grupo} other {# grupos}} e {cells, plural, one {# célula} other {# células}}.",
+      "importFailed": "Não foi possível ler essa planilha.",
+      "undo": "Desfazer",
+      "tabs": {
+        "groups": "Grupos",
+        "matrix": "Matriz",
+        "results": "Resultados"
+      },
+      "progress": {
+        "selecting": "Selecionando elementos…",
+        "geometry": "Lendo geometria…",
+        "detecting": "Detectando conflitos…"
+      },
+      "groups": {
+        "add": "Adicionar grupo",
+        "empty": "Ainda não há grupos. Um grupo é um conjunto de elementos escolhido por filtros; a matriz indica quais grupos são testados entre si.",
+        "name": "Nome do grupo",
+        "discipline": "Disciplina",
+        "duplicate": "Duplicar grupo",
+        "remove": "Remover grupo",
+        "noFilter": "Ainda sem filtro — este grupo não seleciona nada.",
+        "elements": "{count, plural, one {# elemento} other {# elementos}}"
+      },
+      "filter": {
+        "classes": "Classe IFC",
+        "names": "Atributo Name",
+        "predefinedTypes": "Tipo predefinido",
+        "objectTypes": "Tipo de objeto",
+        "materials": "Material",
+        "materialCategories": "Categoria do material",
+        "classificationSystem": "Sistema de classificação",
+        "classificationCode": "Código de classificação",
+        "hint": "Separe as alternativas com vírgulas. Use * como curinga, por ex. IfcWall*, ou /regex/ para um padrão. Todos os campos preenchidos precisam corresponder.",
+        "properties": "Propriedade em um conjunto",
+        "addCondition": "Adicionar",
+        "removeCondition": "Remover condição",
+        "operator": "Operador",
+        "set": "Conjunto",
+        "property": "Propriedade",
+        "value": "Valor",
+        "combination": "Condições",
+        "all": "Todas",
+        "any": "Qualquer"
+      },
+      "tolerances": {
+        "title": "Tolerâncias",
+        "add": "Adicionar tolerância",
+        "remove": "Remover tolerância",
+        "name": "Nome",
+        "mode": "Modo",
+        "hard": "Conflito físico",
+        "clearance": "Afastamento",
+        "horizontal": "Horizontal (mm)",
+        "vertical": "Vertical (mm)",
+        "clearanceMm": "Distância (mm)",
+        "useVolume": "Ignorar sobreposições menores que",
+        "volume": "Tolerância de volume (m³)",
+        "hint": "Um conflito físico é ignorado quando os elementos se sobrepõem no máximo pela tolerância — quanto um teria de se mover para liberar o outro, não a extensão do contato, de modo que uma lâmina fina junto à junta de paredes não conta. Com a opção de volume, ele também é ignorado quando o volume compartilhado é menor que o limite. Faces em contato nunca são apontadas. Uma regra de afastamento aponta elementos mais próximos entre si do que a sua distância."
+      },
+      "settings": {
+        "title": "Requisitos gerais",
+        "checkOverlap": "Verificar sobreposição (conflitos físicos)",
+        "checkInside": "Verificar interior (um elemento dentro de outro)",
+        "checkDuplicate": "Verificar duplicados",
+        "ignoreSameModel": "Ignorar elementos do mesmo modelo",
+        "ignoreSameDiscipline": "Ignorar elementos da mesma disciplina",
+        "ignoreSameDisciplineHint": "Nenhum modelo aberto está classificado por disciplina ainda, portanto isso não muda nada. Classifique-os na aba Grupos.",
+        "maxClashes": "Parar após este número de conflitos"
+      },
+      "matrix": {
+        "title": "Matriz de conflitos",
+        "hint": "Escolha uma tolerância para cada par de grupos a testar. Uma célula vale nos dois sentidos, por isso só a metade inferior é exibida.",
+        "none": "—",
+        "empty": "Adicione grupos primeiro; a matriz tem uma linha e uma coluna para cada um.",
+        "cell": "{row} × {column}"
+      },
+      "results": {
+        "empty": "Ainda não há resultados. Execute a matriz para encontrar conflitos.",
+        "summary": "{count, plural, one {# conflito} other {# conflitos}} em {seconds} s",
+        "none": "Nenhum conflito encontrado.",
+        "truncated": "Parou em {max} conflitos. Restrinja a matriz ou aumente o limite.",
+        "withoutGeometry": "{count, plural, one {# elemento selecionado não tem geometria e não pôde ser testado.} other {# elementos selecionados não têm geometria e não puderam ser testados.}}",
+        "kind": {
+          "hard": "Físico",
+          "clearance": "Afastamento",
+          "inside": "Interior",
+          "duplicate": "Duplicado"
+        },
+        "gap": "folga de {mm} mm",
+        "depth": "{mm} mm de profundidade",
+        "region": "{size} m",
+        "ignore": "Deixar fora da exportação",
+        "isolate": "Isolar estes dois elementos",
+        "show": "Mostrar no visualizador",
+        "ignored": "{count} deixados de fora"
+      },
+      "export": {
+        "title": "Exportar para BCF",
+        "snapshots": "Capturar uma imagem por conflito",
+        "snapshotsHint": "Enquadra cada conflito e salva a vista como imagem do tópico, até {max} tópicos. Lento com muitos conflitos.",
+        "isolate": "Mostrar apenas os dois elementos na imagem",
+        "button": "Exportar BCF",
+        "exporting": "Exportando…",
+        "progress": "Capturando {done} de {total}…",
+        "exported": "{count, plural, one {Exportado # tópico} other {Exportados # tópicos}} como BCF 3.0. Aberto no gerenciador de BCF.",
+        "budget": "Só os primeiros {max} conflitos têm imagem; os demais são tópicos sem imagem.",
+        "none": "Não há conflitos para exportar.",
+        "failed": "A exportação BCF falhou."
+      },
+      "template": {
+        "title": "Modelo de edifício residencial",
+        "hint": "Uma base de coordenação para uma casa ou prédio residencial: arquitetura, estrutura, HVAC, hidrossanitário, elétrica, proteção contra incêndio, ELV, elevadores, infraestrutura externa e zonas de afastamento, com 206 testes e as respectivas tolerâncias. Alguns grupos compartilham classes IFC e trazem uma nota sobre o que filtrar. Substitui a matriz atual; todos os grupos, tolerâncias e células continuam editáveis.",
+        "use": "Usar modelo residencial",
+        "download": "Baixar em Excel",
+        "applied": "Modelo residencial carregado — {groups, plural, one {# grupo} other {# grupos}}, {cells, plural, one {# célula} other {# células}}.",
+        "groups": {
+          "a01": "Paredes e divisórias",
+          "a02": "Pisos e coberturas",
+          "a03": "Portas",
+          "a04": "Janelas e envidraçamentos",
+          "a05": "Escadas, rampas e guarda-corpos",
+          "a06": "Forros",
+          "a07": "Marcenaria fixa",
+          "s01": "Lajes e paredes estruturais",
+          "s02": "Pilares e vigas",
+          "s03": "Fundações e estacas",
+          "h01": "Dutos de HVAC",
+          "h02": "Terminais de ar e equipamentos de HVAC",
+          "h03": "Tubulação de aquecimento / resfriamento",
+          "p01": "Tubulação de água potável",
+          "p02": "Tubulação de esgoto / águas pluviais",
+          "p03": "Louças sanitárias e bombas",
+          "e01": "Eletrocalhas e eletrodutos",
+          "e02": "Quadros e equipamentos elétricos",
+          "e03": "Iluminação e dispositivos de energia",
+          "f01": "Rede de sprinklers",
+          "f02": "Sprinklers e dispositivos de incêndio",
+          "l01": "Dispositivos ELV / segurança",
+          "v01": "Elevadores e transporte",
+          "c01": "Infraestrutura externa",
+          "z01": "Zonas de manutenção de equipamentos",
+          "z02": "Zonas de evacuação / abertura de portas"
+        },
+        "tolerances": {
+          "hard5": "Rígida 5 mm",
+          "hard10": "Rígida 10 mm",
+          "hard25": "Rígida 25 mm",
+          "clearance50": "Folga 50 mm",
+          "clearance100": "Folga 100 mm",
+          "clearance150": "Folga 150 mm",
+          "clearance300": "Folga 300 mm",
+          "clearance600": "Folga 600 mm"
+        },
+        "notes": {
+          "a01": "Apenas o modelo de arquitetura — exclua as paredes estruturais. Compartilha as classes com “Lajes e paredes estruturais”, por isso separe-as por modelo de origem ou nome.",
+          "a02": "Apenas o modelo de arquitetura (acabamentos, camadas de cobertura) — exclua a laje estrutural de base. Compartilha as classes com “Lajes e paredes estruturais”.",
+          "a07": "Apenas marcenaria fixa e embutidos. Filtre por nome ou modelo: só pelas classes, seleciona todo o mobiliário e todos os objetos proxy.",
+          "s01": "Apenas o modelo de estrutura — sólidos resistentes permanentes. Compartilha as classes com as paredes e os pisos de arquitetura, por isso separe-os por modelo de origem ou nome.",
+          "h03": "Apenas sistemas hidrônicos e de refrigerante. Cinco grupos selecionam as mesmas classes de tubulação: separe-os por sistema ou modelo de origem.",
+          "p01": "Apenas sistemas de água potável fria, quente e de recirculação. Cinco grupos selecionam as mesmas classes de tubulação: separe-os por sistema ou modelo de origem.",
+          "p02": "Apenas sistemas de esgoto, ventilação e águas pluviais. Cinco grupos selecionam as mesmas classes de tubulação: separe-os por sistema ou modelo de origem.",
+          "f01": "Apenas o sistema de sprinklers e supressão. Cinco grupos selecionam as mesmas classes de tubulação: separe-os por sistema ou modelo de origem.",
+          "c01": "Apenas redes úmidas enterradas e infraestrutura externa. Cinco grupos selecionam as mesmas classes de tubulação: filtre pelo modelo de implantação ou pelo sistema atribuído.",
+          "z01": "Seleciona apenas sólidos com o nome CLZ_MAINT_*. Modele a envoltória de manutenção aprovada de cada equipamento como um desses sólidos; nada é selecionado até que você faça isso.",
+          "z02": "Seleciona apenas sólidos com o nome CLZ_EGRESS_*. Modele a rota de fuga aprovada localmente e a abertura das portas como esses sólidos; nada é selecionado até que você faça isso."
+        }
+      },
+      "window": {
+        "open": "Abrir os grupos e a matriz em uma janela maior",
+        "title": "Detecção de conflitos",
+        "hint": "Todos os grupos e a matriz completa, com espaço para lê-los. Escolha um grupo para editá-lo à direita; execute a partir daqui e leia os resultados no painel ao lado do modelo.",
+        "editingThere": "Os grupos e a matriz estão abertos na janela de conflitos.",
+        "showResults": "Mostrar resultados",
+        "search": "Pesquisar nome, disciplina ou nota",
+        "count": "{shown, number} de {total, number}",
+        "noMatch": "Nenhum grupo corresponde à pesquisa.",
+        "selects": "Seleciona",
+        "elements": "Elementos",
+        "select": "Editar {name}",
+        "selected": "Grupo selecionado",
+        "pick": "Escolha um grupo para editá-lo aqui.",
+        "nothing": "Ainda nada — sem filtro",
+        "conditions": "{count, plural, one {# condição de propriedade} other {# condições de propriedade}}"
+      },
+      "disciplines": {
+        "title": "Modelos por disciplina",
+        "summary": "{classified, number} de {total, number} classificados",
+        "hint": "Indique a disciplina de cada modelo aberto. Um grupo com disciplina passa a escolher elementos apenas dos modelos dessa disciplina — as paredes da arquitetura, não as da estrutura. Um modelo deixado em branco é testado por todos os grupos.",
+        "unclassified": "Sem classificação",
+        "modelLabel": "Disciplina de {name}",
+        "unmatched": "Nenhum modelo aberto está classificado como {list}, por isso esses grupos escolhem apenas dos modelos sem classificação."
+      }
+    },
+    "resize": {
+      "sidePanel": "Redimensionar o painel lateral",
+      "propertiesPanel": "Redimensionar o painel de propriedades"
+    },
+    "dropZone": {
+      "loaded": "{count, plural, one {# modelo carregado.} other {# modelos carregados.}}",
+      "failedItem": "{file}: {error}",
+      "noneFound": "Nenhum arquivo IFC ou nuvem de pontos encontrado. Esperado: {extensions}.",
+      "hint": "Solte arquivos IFC, nuvens de pontos (.las .laz .ply .pcd .e57 .pts .xyz) ou uma pasta",
+      "addModels": "Adicionar modelos"
+    },
+    "workspaceActions": {
+      "save": "Salvar",
+      "restore": "Restaurar",
+      "saveHint": "Salvar toda esta sessão neste navegador — modelos, nuvens de pontos, configurações, filtros, planos, medições, quantidades, matriz de conflitos, IDS e BCF — assim como uma pasta de projeto.",
+      "restoreHint": "Abrir a sessão salva neste navegador.",
+      "saving": "Salvando a sessão neste navegador…",
+      "saved": "Sessão salva neste navegador: {models, plural, one {# modelo} other {# modelos}}, {clouds, plural, =0 {nenhuma nuvem de pontos} one {# nuvem de pontos} other {# nuvens de pontos}} e suas configurações.",
+      "savedName": "a sessão salva",
+      "unavailable": "Este navegador não tem armazenamento privado para salvar a sessão. Use Projeto → Salvar pasta do projeto.",
+      "quota": "Não há espaço suficiente no navegador para esta sessão. Use Projeto → Salvar pasta do projeto.",
+      "saveFailed": "Não foi possível salvar a sessão: {message}",
+      "noSavedWorkspace": "Não há nenhuma sessão salva neste navegador.",
+      "restoreFailed": "Não foi possível restaurar a sessão: {message}"
+    },
+    "modelList": {
+      "aligned": "Alinhado",
+      "approximate": "Aproximado",
+      "notAligned": "Não alinhado",
+      "noModelsLoaded": "Nenhum modelo carregado.",
+      "originFromMapConversion": "Origem da federação a partir de",
+      "originFromSite": "Origem da federação a partir de IfcSite — aproximada.",
+      "noGeoreferencing": "Nenhum georreferenciamento encontrado. Os modelos são exibidos nas suas próprias coordenadas e podem não coincidir.",
+      "entityCount": "{count, number} entidades",
+      "parsing": "Processando — {phase}",
+      "buildingGeometry": "Construindo a geometria…",
+      "hideModel": "Ocultar {name}",
+      "showModel": "Mostrar {name}",
+      "closeModel": "Fechar {name}"
+    },
+    "pointClouds": {
+      "title": "Nuvens de pontos",
+      "pointCount": "{count, number} pontos",
+      "thinned": "{shown, number} de {total, number} pontos — reduzida de forma uniforme para manter o visualizador fluido",
+      "reading": "Lendo… {percent}%",
+      "zoomTo": "Ajustar a vista a {name}",
+      "hide": "Ocultar {name}",
+      "show": "Mostrar {name}",
+      "remove": "Remover {name}",
+      "cancel": "Cancelar o carregamento de {name}",
+      "colour": "Cor",
+      "size": "Tamanho do ponto",
+      "coordinates": "Coordenadas",
+      "modes": {
+        "rgb": "Cor capturada",
+        "intensity": "Intensidade",
+        "height": "Altura",
+        "flat": "Cor única"
+      },
+      "frames": {
+        "map": "Mapa (CRS projetado)",
+        "model": "Modelo (eixos IFC)"
+      },
+      "problems": {
+        "no-world-origin": "Não há nenhum modelo georreferenciado em relação ao qual posicionar coordenadas de mapa, por isso ela é desenhada na origem. Carregue um modelo com IfcMapConversion, ou interprete as coordenadas como as do próprio modelo.",
+        "no-model": "Não há nenhum modelo carregado em relação ao qual posicioná-la, por isso ela é desenhada na origem."
+      },
+      "edgeShading": "Sombreamento de arestas",
+      "edgeShadingHint": "Escurece cada salto de profundidade e contorna a nuvem (eye-dome lighting), para que um escaneamento sem normais seja lido como uma forma.",
+      "photos": "{count, plural, one {# local com fotos} other {# locais com fotos}}",
+      "showPhotos": "Mostrar os locais das fotos na vista 3D",
+      "panorama": "360°",
+      "photoCount": "{count, plural, one {# foto} other {# fotos}}"
+    },
+    "panorama": {
+      "location": "Local {number}",
+      "open": "Abrir a foto tirada em {name}",
+      "dialog": "Foto tirada em {name}",
+      "back": "Voltar ao modelo",
+      "previousLocation": "Anterior",
+      "nextLocation": "Próximo",
+      "locationCount": "{index} de {count}",
+      "previousPhoto": "Foto anterior",
+      "nextPhoto": "Próxima foto",
+      "photoCount": "Foto {index} de {count}",
+      "loading": "Abrindo a foto…",
+      "failed": "Não foi possível abrir esta foto: {error}",
+      "decodeFailed": "o navegador não conseguiu decodificar a imagem.",
+      "noFile": "o arquivo de onde ela veio não está mais aberto.",
+      "hint": "Arraste para olhar em volta · role para aproximar · Esc para voltar ao modelo",
+      "flatHint": "Esc para voltar ao modelo",
+      "sphereLabel": "Foto 360° tirada em {name}. Use as setas para olhar em volta e + ou − para aproximar.",
+      "modeLabel": "Como mostrar a foto",
+      "modePhoto": "Foto",
+      "modeOverlay": "Sobre o modelo",
+      "fade": "Foto sobre o modelo",
+      "fadeModel": "Modelo",
+      "fadePhoto": "Foto",
+      "overlayHint": "Arraste para olhar em volta · role para aproximar · clique em um elemento para selecioná-lo · Esc para voltar",
+      "overlayLabel": "Foto 360° tirada em {name}, sobre o modelo. Use as setas para olhar em volta e + ou − para aproximar."
+    },
+    "sectionPanel": {
+      "axes": {
+        "plan": {
+          "label": "Planta",
+          "hint": "Corte horizontal — vista de cima de um nível"
+        },
+        "x": {
+          "label": "Corte X",
+          "hint": "Corte vertical ao longo do eixo X"
+        },
+        "z": {
+          "label": "Corte Z",
+          "hint": "Corte vertical ao longo do eixo Z"
+        }
+      },
+      "loadModel": "Carregue um modelo, uma nuvem de pontos ou um modelo de contexto para cortar seções.",
+      "clear": "Limpar",
+      "noPlanes": "Sem planos de corte. Adicione um para cortar a federação; vários planos se interceptam, por isso cada um remove mais.",
+      "flipFarSide": "Mantendo o lado mais distante — inverta para manter o lado mais próximo",
+      "flipNearSide": "Mantendo o lado mais próximo — inverta para manter o lado mais distante",
+      "flipWhichSide": "Inverter o lado mantido",
+      "removePlane": "Remover plano de corte",
+      "positionLabel": "Posição de {label}",
+      "rotationLabel": "Rotação de {label} em torno do eixo vertical",
+      "handlesHint": "Na vista, arraste a seta azul para mover um plano e o anel dourado para girar um corte vertical.",
+      "capFill": {
+        "label": "Mostrar preenchimento do corte",
+        "patternLabel": "Padrão de preenchimento",
+        "patterns": {
+          "solid": "Sólido",
+          "diagonal": "Hachura diagonal",
+          "crossHatch": "Hachura cruzada",
+          "horizontal": "Hachura horizontal",
+          "vertical": "Hachura vertical"
+        },
+        "settings": {
+          "title": "Estilo do preenchimento",
+          "open": "Configurações do preenchimento",
+          "reset": "Redefinir",
+          "fill": "Preenchimento",
+          "hatch": "Hachura",
+          "spacing": "Espaçamento (m)",
+          "width": "Largura (m)",
+          "border": "Contorno",
+          "borderColour": "Cor",
+          "borderWidth": "Largura (px)"
+        }
+      }
+    },
+    "classFilter": {
+      "loadModel": "Carregue um modelo para filtrar por classe IFC.",
+      "filterPlaceholder": "Filtrar classes…",
+      "filterAriaLabel": "Filtrar classes IFC",
+      "clear": "Limpar",
+      "applying": "Aplicando…",
+      "showingOnly": "{count, plural, one {Mostrando apenas # classe.} other {Mostrando apenas # classes.}}",
+      "noClassesMatch": "Nenhuma classe corresponde a “{search}”.",
+      "hide": "Ocultar",
+      "isolate": "Isolar",
+      "showAll": "Mostrar tudo"
+    },
+    "typeVisibility": {
+      "button": "Visibilidade",
+      "buttonAriaLabel": "Abrir configurações de visibilidade IFC",
+      "title": "Visibilidade",
+      "enabled": "{enabled}/{total}",
+      "reset": "Redefinir",
+      "spaces": {
+        "label": "Espaços",
+        "description": "Volumes de ambientes (IfcSpace)",
+        "toggle": "Mostrar espaços"
+      },
+      "spatialZones": {
+        "label": "Zonas espaciais",
+        "description": "Volumes de área bruta (IfcSpatialZone)",
+        "toggle": "Mostrar zonas espaciais"
+      },
+      "openings": {
+        "label": "Aberturas",
+        "description": "Vãos de portas e janelas",
+        "toggle": "Mostrar aberturas"
+      },
+      "virtualElements": {
+        "label": "Elementos virtuais",
+        "description": "Limites não físicos",
+        "toggle": "Mostrar elementos virtuais"
+      },
+      "site": {
+        "label": "Terreno",
+        "description": "Terreno e contexto do modelo",
+        "toggle": "Mostrar terreno"
+      },
+      "annotations": {
+        "label": "Anotações",
+        "description": "Textos, cotas e chamadas",
+        "toggle": "Mostrar anotações"
+      },
+      "grids": {
+        "label": "Grades",
+        "description": "Eixos estruturais",
+        "toggle": "Mostrar grades"
+      }
+    },
+    "displaySettings": {
+      "button": "Exibição",
+      "buttonAriaLabel": "Abrir configurações de exibição",
+      "title": "Exibição",
+      "reset": "Redefinir",
+      "lightingHeading": "Iluminação",
+      "lightConditionsLabel": "Condições de luz",
+      "lightPresets": {
+        "studio": "Estúdio",
+        "clearSky": "Céu limpo",
+        "overcast": "Nublado",
+        "goldenHour": "Hora dourada"
+      },
+      "lightConditionsHint": "Estúdio ilumina todas as faces por igual. As outras iluminam o modelo como ao ar livre, pelo sol e pelo céu.",
+      "sunPlaceMapConversion": "O sol está onde estaria no local do modelo ({latitude}°, {longitude}°, de sua conversão de mapa) nesta data e hora.",
+      "sunPlaceSite": "O sol está onde estaria no local do modelo ({latitude}°, {longitude}°, de seu terreno) nesta data e hora.",
+      "sunDateLabel": "Data",
+      "sunTimeLabel": "Hora",
+      "sunTimeZoneLabel": "Fuso horário",
+      "sunPosition": "Sol a {azimuth}° do norte, {elevation}° de altura",
+      "sunDown": "O sol está abaixo do horizonte: só o céu ilumina o modelo.",
+      "sunByHandHint": "Os modelos não indicam onde estão na Terra, por isso o sol é definido manualmente.",
+      "sunDirectionLabel": "Direção do sol",
+      "sunHeightLabel": "Altura do sol",
+      "shadowsToggle": "Sombras",
+      "shadowsHint": "Sombras projetadas pelo sol. O modelo é desenhado uma segunda vez, por isso modelos grandes podem se mover mais devagar.",
+      "lightIntensityLabel": "Intensidade da luz",
+      "brightnessLabel": "Exposição",
+      "edgesHeading": "Arestas",
+      "edgesToggle": "Mostrar arestas",
+      "edgeWidthLabel": "Largura das arestas",
+      "propertiesHeading": "Propriedades",
+      "decimalPlacesLabel": "Casas decimais",
+      "decimalPlacesHint": "Arredondar os valores de propriedades e quantidades com unidades, e os resultados do QTO, para este número de casas decimais.",
+      "realisticHeading": "Materiais realistas",
+      "realisticToggle": "Materiais realistas",
+      "realisticHint": "Texturas da biblioteca de texturas deste site (CC0, da Poly Haven e da ambientCG), escolhidas para cada material pelo seu tipo (concreto, tijolo, madeira…) e depois pela cor que o modelo lhe dá, cada uma com seus mapas de relevo e rugosidade. Os elementos com texturas próprias no modelo as mantêm. Nada sobre o modelo é enviado.",
+      "realisticSearching": "Escolhendo texturas…",
+      "realisticSearchingProgress": "Carregando texturas… {done} de {total}",
+      "realisticApplied": "{textures, plural, one {# textura} other {# texturas}} em {elements, plural, one {# elemento} other {# elementos}}",
+      "realisticNone": "Nenhum material dos modelos abertos é de um tipo para o qual a biblioteca tenha texturas. Vidro e isolamento nunca recebem textura.",
+      "realisticFailed": "Não foi possível ler a biblioteca de texturas. O modelo mantém suas cores.",
+      "realisticReliefMaps": "mapas de relevo e rugosidade da biblioteca",
+      "realisticReliefEstimated": "relevo e rugosidade estimados a partir da fotografia (não foi possível ler os mapas da biblioteca)",
+      "realisticUnavailable": "Este servidor não tem uma biblioteca de texturas instalada, por isso o modelo mantém suas cores."
+    },
+    "filterPanel": {
+      "dimensions": {
+        "hierarchy": "Hierarquia",
+        "classes": "Classe",
+        "types": "Tipo",
+        "materials": "Material",
+        "groups": "Grupo"
+      },
+      "loadModel": "Carregue um modelo para filtrá-lo.",
+      "filters": "Filtros",
+      "clearCount": "Limpar {count}",
+      "pickedOfTotal": "{picked} de {total}",
+      "readingModel": "Lendo o modelo…",
+      "recordsNone": "Este modelo não registra {dimension}.",
+      "searchDimension": "Pesquisar {dimension}",
+      "nothingMatches": "Nada corresponde a “{search}”.",
+      "hideValue": "Ocultar {name}",
+      "showValue": "Mostrar {name}",
+      "combineRule": "Mostrando elementos que correspondem a <strong>todas</strong> as categorias escolhidas e a <strong>qualquer</strong> valor dentro de cada uma."
+    },
+    "quantityQuery": {
+      "title": "Consulta de quantidades",
+      "loadModel": "Carregue um modelo para configurar e executar uma consulta de quantidades.",
+      "modelUnavailable": "Um modelo não está mais carregado.",
+      "add": "Adicionar",
+      "set": "Conjunto",
+      "property": "Propriedade",
+      "quantity": "Quantidade",
+      "value": "Valor",
+      "removeCondition": "Remover condição de propriedade",
+      "removeSource": "Remover origem do resultado",
+      "formula": "Fórmula",
+      "formulaHint": "Use os nomes curtos com +, -, *, /, ^ e parênteses. Valores ausentes ou vazios contam como 0 nas fórmulas. Deixe vazio quando houver uma só origem.",
+      "unit": "Unidade do resultado",
+      "unitHint": "Rótulo para exibição e exportação; os valores não são convertidos automaticamente.",
+      "run": "Executar consulta",
+      "running": "Executando…",
+      "tabs": {
+        "filters": "Filtros",
+        "values": "Valores",
+        "results": "Resultados"
+      },
+      "list": {
+        "title": "Lista de consultas",
+        "new": "Nova",
+        "add": "Adicionar à lista",
+        "update": "Atualizar",
+        "edit": "Editar",
+        "duplicate": "Duplicar",
+        "remove": "Remover",
+        "runAll": "Executar todas",
+        "empty": "Nenhuma consulta salva. Configure os campos abaixo e adicione a consulta a esta lista.",
+        "code": "Código",
+        "description": "Descrição",
+        "defaultDescription": "Quantidade {number}",
+        "copyDescription": "Cópia de {description}",
+        "notRun": "Não executada",
+        "selectHint": "Selecione uma quantidade para visualizá-la ou crie uma nova.",
+        "viewItem": "Ver {description}",
+        "editItem": "Editar {description}",
+        "duplicateItem": "Duplicar {description}",
+        "deleteItem": "Excluir {description}",
+        "matchCount": "{count, plural, one {# correspondência} other {# correspondências}}",
+        "itemError": "{description}: {message}",
+        "level": "Nível",
+        "expand": "Mostrar as linhas de {description}",
+        "collapse": "Ocultar as linhas de {description}",
+        "expandAll": "Expandir tudo",
+        "collapseAll": "Recolher tudo",
+        "groupLines": "{count, plural, one {# linha} other {# linhas}}"
+      },
+      "workbook": {
+        "import": "Importar Excel (substitui a lista)",
+        "download": "Baixar Excel",
+        "imported": "{count, plural, one {# quantidade importada} other {# quantidades importadas}} do Excel.",
+        "downloaded": "A tabela de quantidades com os valores dos elementos foi baixada.",
+        "importFailed": "Não foi possível importar esse arquivo Excel. Use uma tabela .xlsx com as colunas Descrição e Quantidade.",
+        "exportFailed": "Não foi possível criar a tabela Excel de quantidades.",
+        "replaced": "A lista ({previous, plural, one {# linha} other {# linhas}}) foi substituída por {count, plural, one {# quantidade} other {# quantidades}} do Excel.",
+        "undo": "Desfazer",
+        "dismiss": "Fechar"
+      },
+      "filters": {
+        "title": "Filtros",
+        "rule": "Os campos se combinam com E. Valores separados por vírgulas no mesmo campo se combinam com OU.",
+        "class": "Classe IFC",
+        "predefinedType": "Tipo predefinido",
+        "objectType": "Tipo de objeto",
+        "material": "Material",
+        "materialCategory": "Categoria do material",
+        "classificationSystem": "Sistema de classificação",
+        "classificationSystemHint": "Um sistema, por exemplo Uniclass 2015. Deixe vazio para procurar em todos os sistemas que o modelo usa.",
+        "classificationCode": "Código de classificação",
+        "classificationCodeHint": "Códigos desse sistema, separados por vírgulas. Ss_25* seleciona um ramo inteiro; /regex/ também funciona. O sistema e o código precisam vir da mesma classificação do elemento.",
+        "multipleHint": "Separe alternativas com vírgulas. Escreva /regex/ para uma expressão regular, p. ex. /^IfcWall/ (o texto fixo precisa coincidir exatamente).",
+        "propertyConditions": "Condições de propriedade",
+        "propertyRule": "Regra das condições de propriedade",
+        "propertyAll": "Todas",
+        "propertyAny": "Qualquer",
+        "noConditions": "Sem condições de propriedade."
+      },
+      "operators": {
+        "equals": "é igual a",
+        "notEquals": "é diferente de",
+        "contains": "contém",
+        "greaterThan": "é maior que",
+        "greaterOrEqual": "é pelo menos",
+        "lessThan": "é menor que",
+        "lessOrEqual": "é no máximo",
+        "exists": "existe"
+      },
+      "sources": {
+        "title": "Valores do resultado",
+        "hint": "Dê um nome curto a cada contagem, propriedade ou quantidade. Uma fórmula pode combinar esses nomes por elemento.",
+        "alias": "Nome na fórmula",
+        "kind": "Tipo de origem",
+        "count": "Contagem de elementos",
+        "property": "Propriedade",
+        "quantity": "Quantidade"
+      },
+      "errors": {
+        "alias": "Os nomes devem começar com uma letra ou sublinhado e conter apenas letras, números e sublinhados.",
+        "duplicateAlias": "Cada origem precisa de um nome único.",
+        "sourceFields": "Escolha um conjunto e um valor para cada origem de propriedade ou quantidade.",
+        "formulaRequired": "Adicione uma fórmula para combinar várias origens.",
+        "conditionFields": "Escolha um conjunto e uma propriedade para cada condição.",
+        "run": "Não foi possível concluir a consulta."
+      },
+      "results": {
+        "title": "Resultados",
+        "summary": "{matched, number} correspondências · {values, number} valores · {missing, number} ausentes",
+        "total": "Total",
+        "select": "Selecionar",
+        "isolate": "Isolar",
+        "downloadCsv": "Baixar as linhas desta consulta em CSV",
+        "focus": "Isolar este elemento entre os resultados, com os demais transparentes. Clique de novo para mostrar tudo.",
+        "runHint": "Execute a consulta para ver os valores das quantidades.",
+        "none": "Nenhum elemento corresponde a esta consulta.",
+        "element": "Elemento",
+        "class": "Classe",
+        "value": "Resultado",
+        "previewLimit": "Mostrando as primeiras 250 de {count, number} linhas. O CSV contém todas as linhas."
+      },
+      "template": {
+        "use": "Usar template padrão",
+        "loading": "Carregando template…",
+        "hint": "Carregar quantidades comuns de edificações como lista. Substitui a lista aberta; Desfazer a restaura.",
+        "loaded": "{count, plural, one {# quantidade carregada} other {# quantidades carregadas}} do template padrão.",
+        "replaced": "A lista ({previous, plural, one {# linha} other {# linhas}}) foi substituída por {count, plural, one {# quantidade} other {# quantidades}} do template padrão.",
+        "failed": "Não foi possível carregar o template padrão. Tente novamente."
+      },
+      "dialog": {
+        "open": "Abrir a lista em uma janela maior",
+        "title": "Lista de quantidades",
+        "hint": "Todas as linhas da lista, por completo. Escolha uma para vê-la e editá-la à direita, e execute-a ali.",
+        "search": "Procurar código ou descrição",
+        "count": "{shown, number} de {total, number}",
+        "noMatch": "Nenhuma linha corresponde à pesquisa.",
+        "selected": "Linha selecionada",
+        "editingThere": "A linha selecionada está aberta na janela da lista.",
+        "value": "Resultado",
+        "import": "Importar Excel",
+        "download": "Baixar Excel"
+      },
+      "group": {
+        "toggle": "Linha de agrupamento",
+        "toggleHint": "Um título para as linhas abaixo: sem filtro, sem quantidade, nunca executada.",
+        "note": "Uma linha de agrupamento: um título para as linhas abaixo dela. Não tem filtro nem quantidade e não é executada. Edite-a para mudar o nível, ou desmarque “Linha de agrupamento” para medir algo.",
+        "elementsTitle": "Elementos deste grupo",
+        "summary": "{elements, plural, one {# elemento} other {# elementos}} de {lines, plural, one {# linha} other {# linhas}} sob este título",
+        "running": "Executando {count, plural, one {# linha} other {# linhas}} sob este título…",
+        "noLines": "Ainda não há linhas medidas sob este título. Adicione linhas logo depois dele, um nível abaixo.",
+        "hide": "Ocultar",
+        "show": "Mostrar",
+        "lines": "Linhas",
+        "previewLimit": "Mostrando os primeiros 250 de {count, number} elementos."
+      }
+    },
+    "spatialTree": {
+      "loadModel": "Carregue um modelo para ver sua estrutura espacial.",
+      "treeLabel": "Estrutura espacial federada",
+      "readingStructure": "Lendo a estrutura…",
+      "collapse": "Recolher",
+      "expand": "Expandir",
+      "hide": "Ocultar {name}",
+      "show": "Mostrar {name}",
+      "isolate": "Isolar {name}",
+      "clearIsolation": "Limpar isolamento de {name}",
+      "moreElements": "+ {count, number} mais — use o filtro de classes para reduzir esta lista.",
+      "unknownClass": "Classe não especificada"
+    },
+    "propertyPanel": {
+      "ids": {
+        "tab": "IDS",
+        "title": "Requisitos IDS",
+        "noFile": "Carregue um arquivo IDS no painel IDS para ver as propriedades obrigatórias deste elemento.",
+        "loading": "Lendo os requisitos IDS…",
+        "error": "Não foi possível ler os requisitos IDS. Verifique o arquivo IDS carregado e tente novamente.",
+        "retry": "Tentar novamente",
+        "hint": "Propriedades e atributos obrigatórios das especificações aplicáveis. Os valores de medidas usam as unidades IDS (SI).",
+        "noRequirements": "O IDS carregado não tem propriedades ou atributos obrigatórios aplicáveis a este elemento.",
+        "missing": "Ausente"
+      },
+      "contextFeature": "Elemento de contexto",
+      "contextSource": "Formato",
+      "contextId": "ID do elemento",
+      "contextLayer": "Camada",
+      "contextCrs": "SRC de visualização",
+      "contextNoMatches": "Nenhuma propriedade corresponde à pesquisa.",
+      "contextNoMetadata": "Este elemento não tem metadados adicionais.",
+      "selectElement": "Selecione um elemento na vista 3D ou na árvore.",
+      "filterProperties": "Filtrar propriedades",
+      "attributes": "Atributos",
+      "materials": "Materiais",
+      "classification": "Classificação",
+      "propertySets": "Propriedades",
+      "noPropertySets": "Este elemento não tem conjuntos de propriedades.",
+      "quantities": "Quantidades",
+      "fromItsType": "Tipo",
+      "fromItsTypeHint": "Definido uma vez no tipo e compartilhado por todas as ocorrências.",
+      "fromType": "do tipo",
+      "fromTypeHint": "Definido em seu {type}. Pela regra da buildingSMART, o {attribute} de um tipo se aplica a todas as suas ocorrências.",
+      "translationHint": "Nome desta propriedade no Dicionário de Dados da buildingSMART (bSDD). A propriedade mantém seu nome IFC.",
+      "attributeTranslationHint": "Nome deste atributo no Dicionário de Dados da buildingSMART (bSDD). O atributo mantém seu nome IFC.",
+      "predefinedUserDefined": "USERDEFINED, indicado em {attribute}",
+      "predefinedUserDefinedMissing": "USERDEFINED, sem {attribute} que o indique",
+      "noMaterials": "Este elemento não tem materiais.",
+      "noMaterialProperties": "Este material não tem conjuntos de propriedades.",
+      "noQuantities": "Este elemento não tem quantidades.",
+      "noTypeProperties": "Este elemento não tem propriedades do seu tipo.",
+      "noType": "Este elemento não tem tipo.",
+      "typeAttributes": "Atributos de {type}",
+      "noClassification": "Este elemento não tem classificação.",
+      "copyExpressId": "Copiar id express {id}",
+      "yes": "Sim",
+      "no": "Não",
+      "emptyValue": "Sem valor",
+      "property": "Propriedade",
+      "value": "Valor atual",
+      "category": "Categoria",
+      "description": "Descrição",
+      "headings": {
+        "attributes": "Atributos",
+        "propertySets": "Conjuntos de propriedades",
+        "quantities": "Quantidades",
+        "classification": "Classificação",
+        "type": "Propriedades do tipo",
+        "materials": "Materiais",
+        "ids": "Requisitos IDS"
+      }
+    },
+    "relatedTopics": {
+      "none": "Nenhum tópico se refere ao elemento selecionado.",
+      "about": "Sobre o elemento selecionado",
+      "edit": "Editar {title}"
+    },
+    "canvas": {
+      "dropHint": "Solte aqui arquivos IFC ou nuvens de pontos, ou use “Adicionar modelos”.",
+      "fitView": "Ajustar vista",
+      "rotationPoint": "Ponto de rotação",
+      "showOrigins": "Mostrar origens dos modelos",
+      "hideOrigins": "Ocultar origens dos modelos",
+      "viewCube": {
+        "label": "Orientação e projeção da vista",
+        "projection": "Projeção",
+        "perspective": "Perspectiva",
+        "orthographic": "Ortográfica",
+        "views": {
+          "isometric": "Vista isométrica",
+          "top": "Vista superior",
+          "bottom": "Vista inferior",
+          "front": "Vista frontal",
+          "back": "Vista posterior",
+          "left": "Vista esquerda",
+          "right": "Vista direita"
+        },
+        "short": {
+          "top": "CIMA",
+          "front": "FRENTE",
+          "right": "DIR",
+          "left": "ESQ",
+          "back": "TRÁS",
+          "bottom": "INF"
+        },
+        "zone": "Vista de {faces}",
+        "faces": {
+          "front": "Frente",
+          "back": "Trás",
+          "top": "Cima",
+          "bottom": "Baixo",
+          "left": "Esquerda",
+          "right": "Direita"
+        }
+      },
+      "webgpu": {
+        "noWebGpu": "Este navegador não tem WebGPU. A renderização usa WebGL, mais lenta em federações muito grandes.",
+        "available": "WebGPU está disponível.",
+        "noAdapter": "WebGPU está presente, mas nenhum adaptador foi concedido; a renderização usa WebGL.",
+        "probeFailed": "Falha ao detectar WebGPU; a renderização usa WebGL."
+      },
+      "edgeShadingOn": "Ativar o sombreamento de arestas da nuvem de pontos",
+      "edgeShadingOff": "Desativar o sombreamento de arestas da nuvem de pontos",
+      "ownTexturesMissing": "{model}: {count, plural, one {# textura se refere} other {# texturas se referem}} a uma imagem que não está dentro do modelo, por isso {count, plural, one {é exibida} other {são exibidas}} com cores simples. Abra o modelo como o .ifczip em que ele veio para vê-las.",
+      "ownTexturesRemote": "{model}: {count, plural, one {# textura está} other {# texturas estão}} na internet, por isso {count, plural, one {é exibida} other {são exibidas}} com cores simples. O visualizador nunca baixa o que um modelo indica."
+    },
+    "measureLabels": {
+      "plan": "Planta",
+      "vertical": "Vertical"
+    },
+    "measurePanel": {
+      "clear": "Limpar",
+      "loadModel": "Carregue um modelo, uma nuvem de pontos ou um modelo de contexto para medir.",
+      "noneYet": "Ainda sem medições.",
+      "tools": {
+        "distance": "Distância",
+        "angle": "Ângulo",
+        "area": "Área",
+        "volume": "Volume"
+      },
+      "snap": {
+        "snapTo": "Atrair para",
+        "corners": "Cantos",
+        "cornersNoun": "cantos",
+        "edgeMidpoints": "Pontos médios de aresta",
+        "edgeMidpointsNoun": "pontos médios de aresta",
+        "edges": "Arestas",
+        "edgesNoun": "arestas",
+        "and": "e",
+        "hintOn": "Os pontos são atraídos para {list} próximos.",
+        "hintOff": "A atração está desativada — os pontos ficam exatamente onde você clicar."
+      },
+      "distance": {
+        "sectionTitle": "Distâncias",
+        "hintSecondPoint": "Clique em um segundo ponto. Esc cancela.",
+        "hint": "Clique em dois pontos do modelo. {snapHint}",
+        "rowDetail": "Planta {plan} · Vertical {vertical}",
+        "remove": "Remover distância {index}"
+      },
+      "angle": {
+        "sectionTitle": "Ângulos",
+        "hintFirst": "Clique no primeiro ponto, no vértice e depois no segundo ponto. {snapHint} Esc cancela.",
+        "hintCorner": "Clique no vértice do ângulo. Esc cancela.",
+        "hintSecond": "Clique no segundo ponto. Esc cancela.",
+        "remove": "Remover ângulo {index}"
+      },
+      "area": {
+        "sectionTitle": "Áreas",
+        "of": "Área de",
+        "clickedFace": "Face clicada",
+        "pointsIClick": "Pontos que eu clico",
+        "hintFace": "Clique em qualquer face plana para medir sua área — uma parede, o topo de uma laje.",
+        "hintPoints": "Clique em pontos em torno da área. {snapHint} Esc cancela.",
+        "hintPointsCanFinish": "Clique em pontos em torno da área. {snapHint} Esc cancela, Enter termina.",
+        "finish": "Terminar ({count} pontos)",
+        "pointCount": "{count, plural, one {# ponto} other {# pontos}}",
+        "remove": "Remover área {index}"
+      },
+      "volume": {
+        "sectionTitle": "Volumes",
+        "of": "Volume de",
+        "clickedElement": "Elemento clicado",
+        "boxBetweenTwoPoints": "Caixa entre dois pontos",
+        "box": "Caixa",
+        "hintElement": "Clique em qualquer elemento para medir seu próprio volume sólido.",
+        "hintFirstCorner": "Clique em um canto da caixa. {snapHint}",
+        "hintSecondCorner": "Clique no canto oposto. Esc cancela.",
+        "remove": "Remover volume {index}"
+      }
+    },
+    "georefPanel": {
+      "loadModel": "Carregue um modelo para verificar sua georreferenciação.",
+      "tabs": {
+        "report": "Relatório",
+        "place": "Posicionar",
+        "points": "Pontos"
+      },
+      "readingGeoreferencing": "Lendo a georreferenciação do modelo…",
+      "reportPanel": {
+        "verticalDatum": "Datum vertical",
+        "verticalDatumNotSet": "Não definido — as alturas ortogonais não têm referência.",
+        "siteDisagreement": "IfcSite e IfcMapConversion não coincidem",
+        "siteDisagreementDetail": "A latitude/longitude do IfcSite está a cerca de {metres} m a {direction} da origem do IfcMapConversion. Ferramentas que leiam uma ou outra mostrarão o modelo em lugares diferentes.",
+        "logeoref": "LoGeoRef {level}",
+        "notMappableHint": "São necessários uma conversão de mapa e um CRS projetado antes que este modelo possa ser colocado em um mapa ou federado com confiança.",
+        "pass": "Aprovado",
+        "warning": "Aviso",
+        "fail": "Reprovado",
+        "levels": {
+          "0": "Sem georreferenciação",
+          "20": "Localizado — apenas latitude e longitude aproximadas",
+          "30": "Posicionado — elevação e posicionamento do local, mas sem orientação",
+          "40": "Orientado — o norte verdadeiro é conhecido, mas não há conversão de mapa",
+          "50": "Totalmente georreferenciado — conversão de mapa e CRS projetado"
+        },
+        "checks": {
+          "siteLatLongMissing": {
+            "detail": "O local não declara latitude nem longitude.",
+            "remedy": "Defina a latitude e a longitude de referência do local, ou georreferencie o modelo por completo com um IfcMapConversion."
+          },
+          "siteLatLongZero": {
+            "detail": "A latitude e a longitude são ambas exatamente 0°, o que é um valor provisório e não uma localização.",
+            "remedy": "Defina as coordenadas reais do local."
+          },
+          "siteLatLongRange": {
+            "detail": "As coordenadas estão fora do intervalo ({latitude}°, {longitude}°).",
+            "remedy": "Verifique se os valores em graus compostos estão corretos."
+          },
+          "elevationMissing": {
+            "detail": "Sem elevação de referência, por isso as alturas são relativas apenas à origem do modelo.",
+            "remedy": "Defina a elevação de referência do local acima do datum vertical."
+          },
+          "elevationValue": {
+            "detail": "{value} (unidades do projeto)"
+          },
+          "worldCoordinateSystemMissing": {
+            "detail": "O contexto Model não declara nenhum sistema de coordenadas global.",
+            "remedy": "Não é obrigatório, mas um posicionamento identidade explícito documenta a intenção."
+          },
+          "worldCoordinateSystemIdentity": {
+            "detail": "Identidade — a origem do modelo é a origem do contexto."
+          },
+          "worldCoordinateSystemOffset": {
+            "detail": "Deslocado em ({offset})."
+          },
+          "trueNorthMissing": {
+            "detail": "O contexto Model não declara o norte verdadeiro, por isso a orientação do modelo é desconhecida.",
+            "remedy": "Defina TrueNorth no contexto de representação Model, ou forneça um IfcMapConversion, cuja rotação da grade o substitui."
+          },
+          "trueNorthZero": {
+            "detail": "TrueNorth é uma direção de comprimento zero, que não transmite orientação.",
+            "remedy": "Defina uma direção não nula, por exemplo (0, 1) quando o norte do projeto é o norte verdadeiro."
+          },
+          "trueNorthDirection": {
+            "detail": "Direção ({x}, {y})."
+          },
+          "trueNorthDegrees": {
+            "detail": "{degrees}° em relação ao norte do projeto."
+          },
+          "mapConversionMissing": {
+            "detail": "Sem conversão de mapa, por isso o modelo não pode ser colocado em um CRS projetado.",
+            "remedy": "Adicione um IfcMapConversion com as coordenadas leste e norte e a altura da origem do modelo."
+          },
+          "mapConversionPlaceholder": {
+            "detail": "As coordenadas leste e norte são ambas 0, o que é um valor provisório em qualquer CRS projetado real.",
+            "remedy": "Defina as coordenadas de mapa reais da origem do modelo."
+          },
+          "mapConversionScale": {
+            "detail": "A escala é {scale}, não 1.",
+            "remedy": "Confirme que é um fator de escala da grade intencional e não uma conversão de unidades que pertence às unidades do projeto."
+          },
+          "projectedCrsMissing": {
+            "detail": "Sem CRS projetado, por isso as coordenadas de mapa não têm significado declarado.",
+            "remedy": "Adicione um IfcProjectedCRS que indique o código EPSG, por exemplo EPSG:3763."
+          },
+          "projectedCrsUnrecognised": {
+            "detail": "O nome é “{name}”, que não é um código EPSG reconhecível nem um nome de CRS conhecido.",
+            "remedy": "Indique o CRS como código EPSG para que qualquer ferramenta o resolva sem ambiguidade."
+          }
+        }
+      },
+      "controlPoints": {
+        "addPoint": "Adicionar ponto",
+        "fitPlacement": "Ajustar posicionamento",
+        "fitPlacementHint": "São necessários pelo menos dois pontos para resolver a rotação e a escala",
+        "clear": "Limpar",
+        "lockScale": "Escala = 1",
+        "lockRotation": "Rotação = 0°",
+        "lockPrefix": "Fixar {label}",
+        "fittedFrom": "Ajustado a partir de {count} pontos — RMSE {rmse}.",
+        "fitDidNotConverge": "O ajuste não convergiu.",
+        "rmse": "RMSE",
+        "worstPoint": "Pior ponto",
+        "rotation": "Rotação",
+        "scale": "Escala",
+        "noneYet": "Sem pontos de controle. Adicione pelo menos dois pares — um ponto no modelo e o mesmo ponto conforme levantado — para resolver o posicionamento.",
+        "pointLabel": "Ponto {index}",
+        "horizontalResidual": "Resíduo horizontal",
+        "removePoint": "Remover ponto {index}",
+        "modelLegend": "Modelo (unidades do projeto × {scale})",
+        "surveyedLegend": "Levantado (mapa, metros)"
+      },
+      "crsPicker": {
+        "choosePlaceholder": "Escolha um sistema de referência de coordenadas",
+        "searchPlaceholder": "Pesquisar por código, nome ou datum…",
+        "searchAll": "Digite para pesquisar todos os {count, number} sistemas EPSG.",
+        "noMatches": "Nenhum sistema de coordenadas corresponde a “{query}”."
+      },
+      "placementEditor": {
+        "accuracyApproximate": "Este sistema se liga ao WGS84 por uma transformação de sete parâmetros, com precisão de alguns metros. Ferramentas oficiais que usam grades de datum podem diferir em cerca de um metro.",
+        "accuracyUncertain": "Este sistema não tem transformação de datum definida, por isso a posição no mapa pode estar errada em dezenas a centenas de metros.",
+        "siteLegend": "Localização do IfcSite",
+        "siteLatitude": "Latitude",
+        "siteElevation": "Elevação",
+        "siteLongitude": "Longitude",
+        "siteOutOfRange": "Precisa estar entre −{limit} e {limit} graus.",
+        "siteHint": "Gravado em IfcSite.RefLatitude, RefLongitude e RefElevation (na unidade de comprimento do arquivo). É mostrado como um alfinete junto com as origens do modelo.",
+        "siteFromOrigin": "Usar a posição da origem do modelo",
+        "crsDetailsLegend": "Detalhes do CRS projetado",
+        "geodeticDatum": "Datum geodésico",
+        "mapProjection": "Projeção do mapa",
+        "mapZone": "Zona do mapa",
+        "verticalDatum": {
+          "label": "Datum vertical",
+          "placeholder": "p. ex. EPSG:5780",
+          "search": "Pesquisar sistemas verticais EPSG",
+          "searchPlaceholder": "Pesquisar por nome, código ou país…",
+          "noMatches": "Nenhum sistema vertical corresponde a “{query}”.",
+          "loading": "Carregando o índice EPSG…",
+          "filled": "Datum vertical definido: {datum}",
+          "filledNamed": "Datum vertical definido: {datum} — {name}",
+          "empty": "Não definido — as alturas não têm superfície de referência."
+        },
+        "selectModel": "Selecione um modelo para editar sua georreferenciação.",
+        "crsLabel": "Sistema de referência de coordenadas",
+        "outsideCrsWarning": "A origem do modelo fica fora da área de uso de {crs}. Isso normalmente significa um CRS errado ou coordenadas E/N trocadas.",
+        "originLegend": "Origem do modelo, em coordenadas de mapa",
+        "eastings": "Leste (E)",
+        "northings": "Norte (N)",
+        "orthogonalHeight": "Altura ortogonal",
+        "orientationLegend": "Orientação e escala",
+        "gridRotation": "Rotação da grade",
+        "scale": "Escala",
+        "scaleHint": "A escala é um fator de escala da grade, não uma conversão de unidades — a unidade de comprimento do projeto já cuida das unidades.",
+        "originLandsAt": "A origem do modelo fica em",
+        "revertToFile": "Reverter para os valores do arquivo"
+      },
+      "writeBack": {
+        "modelNoLongerLoaded": "Esse modelo não está mais carregado.",
+        "writingModel": "Gravando o modelo corrigido…",
+        "exportedEntities": "{count, number} entidades exportadas.",
+        "exportFailed": "A exportação falhou.",
+        "exporting": "Exportando…",
+        "exportCorrectedIfc": "Exportar IFC corrigido",
+        "exportHint": "Grava um novo arquivo. O modelo carregado e seus bytes originais permanecem intactos, por isso ele ainda pode ser assinado tal como foi recebido.",
+        "nothingToCompare": "Nada para comparar ainda.",
+        "changesToBeWritten": "Alterações a serem gravadas",
+        "noChanges": "Sem alterações — corresponde ao arquivo",
+        "fieldColumn": "Campo",
+        "beforeColumn": "Antes",
+        "afterColumn": "Depois",
+        "eastings": "Leste (E)",
+        "northings": "Norte (N)",
+        "gridRotation": "Rotação da grade",
+        "scale": "Escala"
+      }
+    },
+    "globeControls": {
+      "progress": {
+        "starting": "Iniciando os mapas…",
+        "layer": "Carregando a camada do mapa…",
+        "preparing": "Preparando o terreno e os edifícios…",
+        "tiles": "Carregando os blocos do mapa…"
+      },
+      "tilesPending": "{count, plural, one {Falta # bloco} other {Faltam # blocos}}",
+      "title": "Contexto mundial 3D",
+      "worldContext": "Contexto mundial",
+      "loadFailed": "Não foi possível carregar o mundo.",
+      "layers": {
+        "terrain": "Terreno",
+        "osmBuildings": "Edifícios OSM",
+        "googlePhotorealistic": "Google Fotorrealista 3D",
+        "ionAsset": "Recurso do Cesium ion…",
+        "tilesetUrl": "URL de 3D Tiles…"
+      },
+      "ionAssetIdLabel": "ID do recurso Cesium ion",
+      "ionAssetIdHint": "O número da sua lista de recursos ion — seu próprio modelo de cidade, levantamento ou nuvem de pontos, não só os da Cesium.",
+      "tilesetUrlLabel": "URL de 3D Tiles",
+      "tilesetUrlHint": "Qualquer conjunto 3D Tiles, inclusive um hospedado por você — esse caminho não envolve terceiros.",
+      "noTokenHint": "Defina <code>NEXT_PUBLIC_CESIUM_ION_TOKEN</code> para mostrar terreno, imagens e edifícios 3D sob o modelo. O resto deste painel funciona sem ele.",
+      "noOriginHint": "Este modelo ainda não tem uma conversão de mapa utilizável, por isso não há onde colocá-lo na Terra.",
+      "googleTerms": "Os blocos do Google Maps são fornecidos pelo Google, por meio do Cesium ion, e usados nos termos da Google Maps Platform, incluindo suas condições de atribuição e de uso.",
+      "restore": {
+        "notConfigured": "Esta instalação não tem token do Cesium ion, por isso o contexto mundial 3D não pode ser mostrado.",
+        "noOrigin": "Este modelo não tem posição na Terra, por isso o contexto mundial 3D não pode ser mostrado ao seu redor."
+      },
+      "imagery": {
+        "label": "Mapa",
+        "options": {
+          "roadmap": "Mapa de ruas Google",
+          "satellite": "Satélite Google",
+          "satellite-labels": "Satélite Google com rótulos",
+          "none": "Sem mapa (só terreno)"
+        },
+        "notUnderPhotorealistic": "O Google Photorealistic 3D já cobre o terreno, por isso nenhum mapa é desenhado por baixo.",
+        "failed": "Não foi possível carregar o mapa Google: {message}"
+      }
+    },
+    "gisAreas": {
+      "title": "Relatório de áreas SIG",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "page": "{page} / {pages}",
+      "check": "Verificar todas as áreas",
+      "checkLoaded": "Verificar áreas carregadas",
+      "showReport": "Mostrar relatório de áreas",
+      "checking": "Verificando áreas SIG…",
+      "cancel": "Cancelar verificação de áreas",
+      "close": "Fechar relatório de áreas",
+      "download": "Baixar CSV",
+      "loadedData": "Dados SIG carregados",
+      "needsModel": "Carregue e georreferencie um modelo IFC antes de verificar as áreas.",
+      "method": "Compara a projeção horizontal da caixa delimitadora do modelo IFC selecionado com as áreas poligonais, incluindo sobreposições parciais e contato com os limites. A altitude é ignorada.",
+      "loadedScope": "Verifica todas as camadas e áreas ocultas dos dados carregados. Se os dados foram recortados, apenas a extensão carregada é verificada.",
+      "wfsScope": "Consulta todas as camadas WFS em torno da extensão horizontal completa do modelo. Apenas os limites cartográficos são enviados ao provedor.",
+      "summary": "{done} / {total} camadas verificadas · {matches, plural, one {# área correspondente} other {# áreas correspondentes}}",
+      "snapshot": "Resultado de {time}. Repita a verificação após alterar o modelo ou os dados SIG.",
+      "cancelled": "Verificação cancelada. As camadas não verificadas permanecem no relatório.",
+      "failed": "{count, plural, one {Não foi possível verificar completamente # camada.} other {Não foi possível verificar completamente # camadas.}}",
+      "showAreas": "Mostrar áreas correspondentes",
+      "hideAreas": "Ocultar áreas correspondentes",
+      "featureId": "ID do elemento: {id}",
+      "status": {
+        "pending": "Não verificada",
+        "matched": "{count, plural, one {# área correspondente} other {# áreas correspondentes}}",
+        "noMatches": "Sem áreas que se cruzam",
+        "noAreas": "Sem áreas poligonais nos dados retornados",
+        "error": "Não foi possível verificar completamente esta camada"
+      },
+      "errors": {
+        "differentCrs": "Os dados carregados e o modelo usam sistemas de coordenadas diferentes. Recarregue os dados SIG com o SRC atual do modelo.",
+        "skippedGeometry": "Não foi possível ler algumas geometrias. Os resultados podem estar incompletos.",
+        "invalidFeatureFile": "Não foi possível ler ou verificar a geometria da camada.",
+        "invalidRadius": "A extensão horizontal do modelo excede o raio de consulta suportado de 100 km.",
+        "tooManyFeatures": "O provedor retornou uma camada incompleta ou mais de 10.000 elementos. Esta camada não foi classificada como correspondência nem como ausência de correspondência.",
+        "tooLarge": "A resposta da camada excede o limite de download e não pôde ser verificada."
+      },
+      "showOnMap": "Mostrar {name} no mapa",
+      "showingArea": "Mostrando a área correspondente…",
+      "highlighted": "Destacada"
+    },
+    "contextModel": {
+      "appearance": {
+        "edges": "Mostrar arestas do contexto",
+        "edgeWidth": "Espessura das arestas do contexto",
+        "colourBy": "Colorir por propriedade",
+        "original": "Cores originais",
+        "noProperties": "Este contexto não tem propriedades para definir cores.",
+        "values": "{count, number} valores",
+        "reset": "Redefinir cores",
+        "filterValues": "Filtrar valores…",
+        "valueColour": "Cor para {value}",
+        "hideValue": "Ocultar {value}",
+        "showValue": "Mostrar {value}",
+        "showAll": "Mostrar todos",
+        "missingValue": "Propriedade ausente",
+        "nullValue": "Sem valor (null)",
+        "emptyValue": "Texto vazio",
+        "yes": "Sim",
+        "no": "Não",
+        "noValues": "Nenhum valor corresponde à pesquisa.",
+        "showingLayer": "Camada visível: {layer}",
+        "showAllLayers": "Mostrar todas as camadas"
+      },
+      "progress": {
+        "reading": "Lendo o arquivo de contexto…",
+        "processing": "Processando o modelo de contexto…",
+        "displaying": "Adicionando o contexto ao visualizador…"
+      },
+      "alreadyLoading": "Um modelo de contexto já está sendo carregado.",
+      "title": "Modelo de contexto",
+      "remove": "Remover o modelo de contexto",
+      "loadContext": "Carregar contexto",
+      "clipToModel": "Recortar contexto ao modelo",
+      "clipRadiusLabel": "Raio de recorte em metros",
+      "needsPlacement": "Estes dados estão georreferenciados, por isso o modelo precisa de uma conversão de mapa antes de poder ser posicionado em relação a eles.",
+      "neitherJsonNorXml": "{name} não é JSON nem XML, por isso não corresponde a nenhum dos formatos suportados.",
+      "largeGmlNeedsClip": "Este GML é grande demais para ser carregado por inteiro. Mantenha o recorte ativado e georreferencie o modelo IFC para ler apenas a geometria próxima.",
+      "readingProgress": "{percent}%",
+      "loaded": "Carregados {count} objetos — {summary}.",
+      "crsMismatch": "O modelo de cidade está em EPSG:{resultEpsg}, mas o IFC está em EPSG:{placementEpsg}. Ele é posicionado sem reprojeção, por isso pode ficar desalinhado.",
+      "readFailed": "Não foi possível ler esse arquivo.",
+      "geoPackageErrors": {
+        "invalidFile": "Este arquivo não é um banco de dados GeoPackage.",
+        "openFailed": "Não foi possível abrir o GeoPackage.",
+        "noFeatures": "Este GeoPackage não contém camadas vetoriais. Blocos raster e tabelas apenas com atributos não podem ser usados como geometria de contexto.",
+        "noGeometry": "Não foi possível desenhar geometria suportada a partir deste GeoPackage.",
+        "nothingNearby": "Nenhuma geometria do GeoPackage está dentro da área de recorte. Aumente o raio ou desative o recorte.",
+        "unsupportedCrs": "Não foi possível transformar o sistema de coordenadas do GeoPackage para o sistema projetado do modelo."
+      },
+      "skippedObjects": "{count, number} feições de contexto foram ignoradas porque não foi possível ler sua geometria.",
+      "summary": "{count, number} objetos, {metres, number} m de extensão{crs}.",
+      "summaryCrs": ", EPSG:{epsg}",
+      "summaryNoCrs": ", sem CRS declarado",
+      "noPlacementNote": "O modelo não tem conversão de mapa, por isso isto é posicionado na origem em vez de alinhado.",
+      "formatsHint": "CityJSON, CityGML/GML, GeoJSON ou GeoPackage — edifícios vizinhos, limites de lote, terreno. Contornos planos com altura são extrudados. Lido nesta aba e nunca enviado. Também aceita exportações de feições WFS, XML GetCapabilities WFS/WMS e camadas de serviço salvas.",
+      "clipHint": "Georreferencie o modelo para recortar o contexto CityJSON, GML ou GeoPackage à área ao redor dele, em vez de carregar o conjunto completo.",
+      "service": {
+        "open": "Adicionar serviço WFS / WMS",
+        "close": "Fechar configurações do serviço",
+        "kind": "Tipo de serviço",
+        "url": "URL do serviço",
+        "connect": "Ler camadas",
+        "layer": "Camada do serviço",
+        "radius": "Raio da área (m)",
+        "height": "Elevação do mapa (m)",
+        "load": "Carregar camada selecionada",
+        "loading": "Carregando serviço de mapas…",
+        "cancel": "Cancelar",
+        "explanation": "Abra uma URL de serviço ou carregue um arquivo XML GetCapabilities salvo. O WFS fornece feições e propriedades; o WMS fornece uma imagem de mapa.",
+        "privacy": "A leitura das camadas contata o provedor escolhido por meio deste aplicativo. Carregar uma camada também envia os limites da área solicitada. Os arquivos dos modelos permanecem neste dispositivo.",
+        "rasterNote": "O WMS é uma imagem de mapa plana na elevação selecionada. Não contém geometria de feições individuais nem cores por propriedade. A imagem e a legenda, quando disponível, são salvas com o projeto.",
+        "legend": "Legenda do mapa",
+        "legendFor": "Legenda de {layer}",
+        "legendUnavailable": "Não foi possível carregar a legenda. Você ainda pode usar o mapa.",
+        "errors": {
+          "invalidUrl": "Insira uma URL HTTP(S) pública sem nome de usuário nem senha. Apenas portas HTTP/HTTPS padrão e parâmetros de leitura de mapas são suportados.",
+          "invalidXml": "Este arquivo não contém XML válido.",
+          "invalidCapabilities": "O serviço não retornou um documento de capacidades WFS ou WMS.",
+          "missingEndpoint": "O arquivo de capacidades não contém um endereço HTTP GET. Cole a URL do serviço.",
+          "unsupportedVersion": "Versões suportadas: WMS 1.1.1/1.3.0 e WFS 1.0/1.1/2.0.",
+          "noLayers": "Este serviço não apresenta camadas utilizáveis.",
+          "unsupportedCrs": "A camada deve oferecer EPSG:3763, EPSG:3857, EPSG:4326 ou CRS:84 para ser posicionada.",
+          "unsupportedImage": "A camada WMS deve fornecer uma imagem PNG ou JPEG legível.",
+          "invalidRadius": "Insira um raio entre 1 e 100.000 metros.",
+          "invalidHeight": "Insira uma elevação finita em metros.",
+          "needsPlacement": "Georreferencie o modelo IFC antes de carregar uma camada de serviço.",
+          "serviceError": "O serviço não conseguiu fornecer esta camada. Verifique a URL, a camada selecionada e a disponibilidade do serviço.",
+          "unreachable": "Não foi possível contatar o serviço ou a solicitação excedeu o tempo limite.",
+          "publicServiceOnly": "O endereço deste serviço não é público. Endereços locais e de redes privadas não podem ser baixados por meio deste aplicativo.",
+          "readOnly": "Apenas solicitações GetCapabilities, GetFeature, GetMap e de legendas de mapas são suportadas.",
+          "tooLarge": "A resposta é grande demais. Reduza o raio da área.",
+          "tooManyFeatures": "O serviço retornou uma camada incompleta ou mais de 10.000 feições. Reduza o raio e tente novamente.",
+          "noFeatures": "Nenhuma feição foi retornada para esta área. Experimente um raio maior ou outra camada.",
+          "invalidMapFile": "Este arquivo não é um mapa de contexto salvo válido.",
+          "invalidFeatureFile": "Este arquivo não é uma camada WFS salva válida.",
+          "invalidCertificate": "Não foi possível verificar o certificado HTTPS do serviço. Use um endereço com um certificado válido."
+        },
+        "example": "Exemplo (WFS e WMS, Vila Nova de Gaia):"
+      }
+    },
+    "idsPanel": {
+      "title": "Verificação IDS",
+      "loadIds": "Carregar .ids",
+      "useDraftTitle": "Usar a especificação aberta no editor de IDS",
+      "draft": "Rascunho",
+      "stop": "Parar",
+      "validate": "Validar",
+      "noSpecificationLoaded": "Nenhuma especificação carregada",
+      "fromEditor": "do editor",
+      "loadModelToValidate": "Carregue um modelo para validar.",
+      "modelProgress": "Modelo {index} de {total}",
+      "specificationProgress": "especificação {index} de {total}",
+      "allSatisfied": "Todas as especificações atendidas",
+      "someNotSatisfied": "{failed} de {total} não atendidas",
+      "emptyHint": "Carregue um arquivo <code>.ids</code>, ou use o rascunho do editor, e depois clique em Validar. As falhas são listadas aqui e cada uma pode isolar seu elemento na vista 3D.",
+      "loaded": "{name} carregado.",
+      "readFailed": "Não foi possível ler esse arquivo.",
+      "noSpecifications": "O editor de autoria ainda não tem especificações.",
+      "untitledSpecification": "Especificação sem título",
+      "failureTable": {
+        "nothingFailed": "Nada falhou.",
+        "noFailuresForSpecification": "Sem falhas para a especificação selecionada.",
+        "failingElementCount": "{count, plural, one {# elemento com falha} other {# elementos com falha}}",
+        "inThisSpecification": " nesta especificação",
+        "show": "Mostrar",
+        "modelNotLoaded": "{name} não está carregado no visualizador.",
+        "issueCount": " · {count, plural, one {# problema} other {# problemas}}",
+        "countFailureCount": " · {count, plural, one {# especificação falhou na contagem} other {# especificações falharam na contagem}}",
+        "countFailureTitle": "A contagem exigida pela especificação não é atendida"
+      },
+      "exportBar": {
+        "htmlReport": "Relatório HTML",
+        "printPdf": "Imprimir / PDF",
+        "reportDownloaded": "Relatório baixado.",
+        "allowPopups": "Permita pop-ups para imprimir o relatório.",
+        "exporting": "Exportando…",
+        "exportBcf": "Exportar BCF",
+        "oneTopicPer": "Um tópico por",
+        "topicGrouping": "Agrupamento de tópicos",
+        "failingElement": "Elemento com falha",
+        "specification": "Especificação",
+        "elementLevelTopics": "{count, number} tópicos por elemento — uma coisa a corrigir em cada um.",
+        "summaryTopics": "{count, number} tópicos-resumo, cada um listando todos os elementos com falha.",
+        "captureSnapshot": "Capturar uma imagem por tópico",
+        "captureSnapshotHint": "Enquadra cada elemento com falha no visualizador e captura a tela. Isso usa o renderizador real uma vez por tópico, por isso é lento — e é o que faz cada problema abrir no lugar certo em qualquer ferramenta compatível com BCF. Limitado aos primeiros {max} tópicos; os demais são exportados do mesmo jeito, apenas sem ponto de vista.",
+        "export": "Exportar",
+        "capturingViewpoints": "Capturando pontos de vista… {done}/{total}",
+        "snapshotBudgetExceeded": "Apenas os primeiros {max} tópicos receberam uma imagem — os demais não têm nenhuma. Exporte \"Um tópico por Especificação\" como alternativa, ou divida a execução, para manter o ponto de vista de cada tópico.",
+        "exportedBcf": "{count, plural, one {# tópico exportado como BCF 3.0.} other {# tópicos exportados como BCF 3.0.}} Aberto no gerenciador BCF.",
+        "bcfExportFailed": "A exportação BCF falhou."
+      },
+      "countFailed": "Falhou no número de elementos correspondentes",
+      "card": {
+        "elements": "{count, plural, =0 {Nenhum elemento} one {# elemento} other {# elementos}}",
+        "passed": "{count, number} aprovados",
+        "failed": "{count, number} reprovados",
+        "countFailed": "Falhou no número de elementos correspondentes",
+        "countFailureTitle": "A contagem exigida pela especificação não é atendida",
+        "evaluationFailed": "Não foi possível avaliar",
+        "evaluationFailedTitle": "Não foi possível avaliar a especificação",
+        "byRequirement": "Requisitos",
+        "byElement": "Por elemento",
+        "failingElements": "{count, plural, one {# elemento reprovado} other {# elementos reprovados}}",
+        "issues": " · {count, plural, one {# problema} other {# problemas}}",
+        "nothingApplied": "Nenhum elemento corresponde a esta especificação.",
+        "allPassed": "Todos os elementos atendem a todos os requisitos.",
+        "status": {
+          "pass": "atendida",
+          "fail": "não atendida",
+          "not_applicable": "não aplicável"
+        },
+        "optionality": {
+          "optional": "opcional",
+          "prohibited": "proibido"
+        }
+      }
+    },
+    "bcfPanel": {
+      "title": "Tópicos BCF",
+      "showMarkers": "Mostrar marcadores 3D",
+      "hideMarkers": "Ocultar marcadores 3D",
+      "openMarker": "Abrir tópico BCF: {title}",
+      "markersLoadModel": "Carregue um modelo IFC para localizar os tópicos.",
+      "markersMissing": "{count, plural, one {# tópico não tem uma localização para mostrar.} other {# tópicos não têm uma localização para mostrar.}}",
+      "markersFailed": "Não foi possível carregar as localizações dos tópicos. Desative e reative os marcadores para tentar novamente.",
+      "import": "Importar",
+      "validate": "Validar",
+      "saveDraft": "Salvar rascunho",
+      "exportBcf": "Exportar .bcf",
+      "pdfReport": "Relatório PDF",
+      "pdfReportAll": "Relatório PDF de {count, plural, one {# tópico} other {todos os # tópicos}}",
+      "pdfReportFiltered": "Relatório PDF {count, plural, one {do # tópico mostrado} other {dos # tópicos mostrados}} pelo filtro",
+      "pdfReportSelected": "Relatório PDF {count, plural, one {do # tópico selecionado} other {dos # tópicos selecionados}}",
+      "pdfReportPreparing": "Preparando o relatório PDF…",
+      "pdfReportDone": "Relatório PDF de {count, plural, one {# tópico} other {# tópicos}} baixado: {name}",
+      "pdfReportFailed": "Não foi possível criar o relatório PDF: {message}",
+      "newTopic": "Novo tópico",
+      "defaultTopicTitle": "Novo tópico",
+      "unknownAuthor": "desconhecido",
+      "authorButton": "Autor",
+      "authorLabel": "E-mail do autor para novos tópicos e comentários",
+      "authorPlaceholder": "voce@exemplo.com",
+      "allTopics": "Todos os tópicos",
+      "editTopic": "Editar {title}",
+      "noViewpoint": "Este tópico não tem um ponto de vista para mostrar.",
+      "schemaValid": "Esquema válido — BCF 3.0.",
+      "schemaErrors": "{count, plural, one {# erro de esquema} other {# erros de esquema}}: {file} — {message}",
+      "validationCouldNotRun": "Não foi possível executar a validação.",
+      "draftSaved": "Rascunho salvo neste dispositivo.",
+      "imported": "{count, plural, one {# arquivo importado.} other {# arquivos importados.}}",
+      "fileCouldNotBeRead": "Não foi possível ler esse arquivo.",
+      "exported": "{name} exportado como BCF 3.0.",
+      "conflictBothKept": "“{title}” difere entre {source1} e {source2} — ambos foram mantidos.",
+      "conflictMostRecentKept": "“{title}” diferia entre arquivos — o mais recente foi mantido.",
+      "noTopics": "Ainda não há tópicos. Importe um arquivo <code>.bcf</code>, ou crie um tópico a partir de uma vista no visualizador.",
+      "noTopicsMatch": "Nenhum tópico corresponde aos filtros atuais.",
+      "comments": "Comentários:",
+      "viewpoints": "Pontos de vista:",
+      "overdue": "Atrasado",
+      "topicCount": "{count, plural, one {# tópico} other {# tópicos}}",
+      "topicCountFiltered": "{shown} de {count, plural, one {# tópico} other {# tópicos}}",
+      "selectForBulkEdit": "Selecionar {title} para edição em massa",
+      "importNotes": {
+        "noTopics": "Nenhum tópico foi encontrado neste pacote.",
+        "noVersionFile": "Sem arquivo de versão; o pacote foi lido como BCF 3.0.",
+        "unknownVersion": "Versão BCF desconhecida “{version}”; o pacote foi lido como BCF 3.0.",
+        "noTopicElement": "Sem elemento <Topic>; a pasta foi ignorada.",
+        "topicNoGuid": "O tópico não tinha GUID; foi usado o nome da pasta “{folder}”.",
+        "documentMissing": "O documento “{document}” é referenciado mas não existe no pacote; mantido como link.",
+        "documentPromoted": "O documento “{document}” foi movido para a biblioteca de documentos do BCF 3.0.",
+        "commentNoGuid": "Um comentário não tinha GUID; foi gerado um.",
+        "viewpointMissing": "Falta no pacote um arquivo de ponto de vista; sua câmera foi perdida.",
+        "viewpointRecovered": "Um arquivo de ponto de vista não estava listado no markup; ele foi recuperado."
+      }
+    },
+    "contextMenu": {
+      "isolateSelected": "Isolar selecionados",
+      "showAll": "Mostrar tudo",
+      "hideSelected": "Ocultar selecionados",
+      "selectSameClass": "Selecionar todos os {type}",
+      "selectSameClassUnknown": "Selecionar todos da mesma classe IFC",
+      "selectSameFloor": "Selecionar todos no mesmo pavimento",
+      "noFloor": "Não pertence a nenhum pavimento",
+      "selectedClass": "{count, plural, one {# elemento selecionado} other {# elementos selecionados}} da classe {type}.",
+      "selectedFloor": "{count, plural, one {# elemento selecionado} other {# elementos selecionados}} em {floor}."
+    },
+    "project": {
+      "button": "Projeto",
+      "menuHint": "Uma pasta de projeto guarda todos os arquivos que você abriu, a lista de quantidades e a matriz de conflitos como pastas de trabalho do Excel, e um project.json que aponta para eles com o resto: filtros, planos de corte, medições e configurações do visualizador.",
+      "save": "Salvar pasta do projeto…",
+      "saveZip": "Salvar projeto (.zip)…",
+      "saveZipHint": "Este navegador não consegue gravar pastas, por isso a pasta do projeto é baixada como .zip. Descompacte-a, ou abra o .zip diretamente.",
+      "load": "Abrir pasta do projeto…",
+      "loadZip": "Abrir projeto a partir de .zip…",
+      "saving": "Salvando o projeto…",
+      "savingProgress": "Salvando o projeto… {percent}%",
+      "saved": "Projeto salvo na pasta “{name}”.",
+      "savedZip": "Projeto baixado como {name}.",
+      "skipped": "Não ficaram na pasta, porque os arquivos originais não estão mais disponíveis: {names}. Abra-os de novo e salve outra vez.",
+      "saveFailed": "Não foi possível salvar o projeto: {message}",
+      "loadFailed": "Não foi possível abrir o projeto: {message}",
+      "loaded": "{name} aberto: {models, plural, one {# modelo} other {# modelos}}, {clouds, plural, =0 {sem nuvens de pontos} one {# nuvem de pontos} other {# nuvens de pontos}}.",
+      "progress": {
+        "reading": "Lendo o projeto…",
+        "models": "Abrindo modelos… {done} de {total}",
+        "settings": "Restaurando filtros, planos e medições…",
+        "context": "Posicionando o modelo de contexto…",
+        "globe": "Ativando o contexto 3D do mundo…"
+      },
+      "confirm": {
+        "title": "Abrir o projeto?",
+        "description": "Abrir “{name}” fecha o que está aberto e substitui os modelos, as nuvens de pontos, o modelo de contexto, os filtros, os planos de corte, as medições, a lista de quantidades, a matriz de conflitos, os tópicos BCF e o IDS em validação pelos do projeto.",
+        "cancel": "Cancelar",
+        "load": "Abrir projeto",
+        "globe": "Ativar o contexto 3D do mundo ({layer}). Baixa blocos de {provider}, que recebe a localização do edifício.",
+        "providers": {
+          "terrain": "Cesium ion",
+          "terrainGoogle": "Cesium ion, com o mapa do Google por meio do Cesium ion",
+          "ion": "Cesium ion",
+          "ionGoogle": "Cesium ion, com o mapa do Google por meio do Cesium ion",
+          "google": "Google, por meio do Cesium ion",
+          "url": "{host}",
+          "urlGoogle": "{host}, e o Cesium ion para o mapa do Google"
+        }
+      },
+      "errors": {
+        "noManifest": "Essa pasta não tem project.json. Escolha a pasta criada por “Salvar projeto”.",
+        "notZip": "Esse arquivo não está no formato .zip.",
+        "notJson": "O project.json não é um JSON válido.",
+        "notProject": "O project.json dessa pasta não é um projeto DiCE-IFC.",
+        "newerVersion": "Este projeto foi salvo por uma versão mais recente do DiCE-IFC (formato {detail}). Atualize o aplicativo para abri-lo.",
+        "invalid": "O project.json tem um valor que esta versão não consegue ler ({detail})."
+      },
+      "warnings": {
+        "missing": "O projeto menciona {path}, que não está na pasta.",
+        "failed": "Não foi possível abrir {name}: {error}",
+        "originMoved": "Os modelos não voltaram ao mesmo lugar, por isso os planos de corte e as medições podem estar deslocados.",
+        "context": "Não foi possível posicionar o modelo de contexto: {error}",
+        "contextNotPlaced": "O modelo de contexto não foi posicionado. Abra a aba GIS e carregue-o de novo.",
+        "ids": "Não foi possível ler o documento do editor IDS: {error}",
+        "bcf": "Não foi possível ler os tópicos BCF: {error}",
+        "quantities": "Não foi possível ler a lista de quantidades da sua pasta de trabalho do Excel, por isso a lista aberta foi mantida: {error}",
+        "clash": "Não foi possível ler a matriz de conflitos da sua pasta de trabalho do Excel, por isso a matriz aberta foi mantida: {error}",
+        "globe": "Não foi possível ativar o contexto 3D do mundo: {error}",
+        "lenses": "Não foi possível ler as vistas da lista do projeto, por isso as suas foram mantidas: {error}",
+        "lensesSkipped": "{count, plural, one {# vista} other {# vistas}} do projeto não {count, plural, one {pôde} other {puderam}} ser {count, plural, one {lida e foi deixada} other {lidas e foram deixadas}} de fora.",
+        "noDetail": "o motivo não foi informado"
+      }
+    },
+    "lens": {
+      "title": "Vista",
+      "new": "Nova",
+      "newRules": "Vista com regras",
+      "newAuto": "Vista de cor automática",
+      "download": "Baixar as vistas salvas como lista",
+      "downloadNone": "Não há vistas salvas para baixar",
+      "upload": {
+        "button": "Carregar uma lista de vistas",
+        "done": "{count, plural, one {# vista adicionada} other {# vistas adicionadas}} às Salvas.",
+        "skipped": "{count, plural, one {# vista} other {# vistas}} do arquivo não {count, plural, one {pôde} other {puderam}} ser {count, plural, one {lida e foi deixada} other {lidas e foram deixadas}} de fora.",
+        "empty": "{name} não tem vistas.",
+        "errors": {
+          "notJson": "{name} não é um arquivo JSON válido.",
+          "notLensFile": "{name} não é uma lista de vistas DiCE-IFC. Use um arquivo criado com “Baixar” na aba Vista.",
+          "newerVersion": "{name} foi salvo por uma versão mais recente do DiCE-IFC. Atualize o aplicativo para lê-lo."
+        }
+      },
+      "hint": "Uma vista é uma forma salva de ver o modelo: colore, oculta ou esmaece elementos de acordo com o que são. Clique em uma para ativá-la; ela continua ativa em todas as abas.",
+      "builtinTitle": "Incluídas",
+      "savedTitle": "Salvas",
+      "noSaved": "Ainda não há vistas salvas. Crie uma, ou duplique uma incluída para alterá-la.",
+      "newLensName": "Nova vista",
+      "newRuleName": "Regra {number}",
+      "copyName": "{name} (cópia)",
+      "kinds": {
+        "rules": "Regras",
+        "auto": "Auto"
+      },
+      "edit": "Editar {name}",
+      "duplicate": "Duplicar {name}",
+      "delete": "Excluir {name}",
+      "running": "Aplicando a vista…",
+      "turnOff": "Desativar",
+      "failed": "Não foi possível aplicar a vista: {message}",
+      "nothingToShow": "Nada nos modelos carregados corresponde a esta vista.",
+      "unmatchedLegend": {
+        "ghost": "Todo o resto (esmaecido)",
+        "keep": "Todo o resto",
+        "hide": "Todo o resto (oculto)"
+      },
+      "actions": {
+        "colour": "Colorir",
+        "transparent": "Transparente",
+        "hide": "Ocultar"
+      },
+      "showEntry": "Mostrar {name}",
+      "hideEntry": "Ocultar {name}",
+      "editTitle": "Editar vista",
+      "newTitle": "Nova vista",
+      "name": "Nome",
+      "rules": "Regras",
+      "rulesHint": "Cada elemento fica com a primeira regra à qual corresponde, de cima para baixo. Uma regra sem filtro não corresponde a nada.",
+      "addRule": "Adicionar regra",
+      "unmatched": "Elementos sem regra correspondente",
+      "unmatchedOptions": {
+        "ghost": "Esmaecê-los (cinza transparente)",
+        "keep": "Deixá-los como estão",
+        "hide": "Ocultá-los"
+      },
+      "cancel": "Cancelar",
+      "save": "Salvar vista",
+      "ruleEnabled": "{name} ativa",
+      "ruleColour": "Cor de {name}",
+      "ruleName": "Nome da regra",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "removeRule": "Remover {name}",
+      "ruleAction": "O que {name} faz",
+      "hideFilter": "Ocultar filtro",
+      "editFilter": "Editar filtro",
+      "colourBy": "Colorir por",
+      "sources": {
+        "class": "Classe IFC",
+        "objectType": "Tipo",
+        "predefinedType": "Tipo predefinido",
+        "material": "Material",
+        "group": "Grupo ou zona",
+        "storey": "Pavimento",
+        "model": "Modelo",
+        "classification": "Código de classificação",
+        "property": "Uma propriedade"
+      },
+      "system": "Sistema de classificação",
+      "anySystem": "Todos os sistemas",
+      "propertySet": "Conjunto de propriedades",
+      "property": "Propriedade",
+      "builtin": {
+        "by-class": {
+          "name": "Por classe IFC"
+        },
+        "by-type": {
+          "name": "Por tipo"
+        },
+        "by-material": {
+          "name": "Por material"
+        },
+        "by-storey": {
+          "name": "Por pavimento"
+        },
+        "by-model": {
+          "name": "Por modelo"
+        },
+        "structural": {
+          "name": "Estrutura",
+          "rules": {
+            "columns": "Pilares",
+            "beams": "Vigas",
+            "slabs": "Lajes",
+            "foundations": "Fundações",
+            "load-bearing": "Paredes estruturais"
+          }
+        },
+        "envelope": {
+          "name": "Envoltória",
+          "rules": {
+            "roofs": "Coberturas",
+            "curtain-walls": "Fachadas-cortina",
+            "windows": "Janelas",
+            "doors": "Portas",
+            "external-walls": "Paredes externas"
+          }
+        },
+        "openings": {
+          "name": "Vãos e circulação",
+          "rules": {
+            "doors": "Portas",
+            "windows": "Janelas",
+            "stairs": "Escadas",
+            "ramps": "Rampas",
+            "railings": "Guarda-corpos"
+          }
+        },
+        "mep": {
+          "name": "Instalações (MEP)",
+          "rules": {
+            "ducts": "Dutos",
+            "pipes": "Tubulações",
+            "electrical": "Elétrica",
+            "equipment": "Equipamentos"
+          }
+        }
+      }
+    },
+    "panelTitles": {
+      "models": "Modelos",
+      "structure": "Estrutura espacial",
+      "classes": "Filtros",
+      "lens": "Vista",
+      "quantities": "Consulta de quantidades",
+      "georef": "Georreferenciamento",
+      "gis": "Contexto SIG",
+      "section": "Planos de corte",
+      "measure": "Medições",
+      "ids": "Verificação IDS",
+      "clash": "Detecção de conflitos",
+      "bcf": "Tópicos BCF",
+      "validation": "Validação IFC",
+      "envelope": "Envoltória do edifício",
+      "compare": "Comparação de modelos"
+    },
+    "realistic": {
+      "credit": "Texturas:"
+    },
+    "example": {
+      "open": "Abrir o modelo de exemplo",
+      "opening": "Abrindo o modelo de exemplo…",
+      "failed": "Não foi possível abrir o modelo de exemplo: {error}"
+    },
+    "validation": {
+      "intro": "Verifica o modelo como o serviço de validação da buildingSMART — sintaxe, cabeçalho, esquema e regras normativas — com o mesmo código, neste dispositivo. Nada é enviado.",
+      "unavailable": "O validador não está instalado neste servidor.",
+      "noModel": "Abra um modelo para validá-lo.",
+      "model": "Modelo a validar",
+      "run": "Validar",
+      "cancel": "Cancelar",
+      "exportJson": "Baixar os resultados (JSON)",
+      "export": {
+        "title": "Exportar",
+        "grouping": "Tópicos BCF",
+        "perRule": "Um tópico por regra",
+        "perOccurrence": "Um tópico por ocorrência ({count})",
+        "snapshots": "Imagens dos elementos",
+        "snapshotsHint": "Enquadra cada elemento desenhado e captura a vista (no máximo {max}). As ocorrências em instâncias não desenhadas são descritas no texto.",
+        "bcf": "BCF",
+        "pdf": "Relatório PDF",
+        "bcfPreparing": "Preparando o BCF…",
+        "bcfProgress": "Capturando imagens {done}/{total}…",
+        "bcfBudget": "As imagens param após {max} tópicos; os demais são gravados sem imagem.",
+        "bcfDone": "{count, plural, one {# tópico exportado} other {# tópicos exportados}} — também aberto na aba BCF.",
+        "pdfPreparing": "Preparando o PDF…",
+        "pdfDone": "Relatório salvo como {name}.",
+        "failed": "A exportação falhou: {message}"
+      },
+      "download": "A primeira execução baixa cerca de {mb} MB; depois o navegador os mantém.",
+      "elapsed": "{seconds} s",
+      "starting": "Iniciando…",
+      "loading": {
+        "runtime": "Iniciando o Python…",
+        "packages": "Carregando pacotes {done}/{total}…",
+        "rules": "Carregando as regras…"
+      },
+      "running": "Verificando: {stage}…",
+      "error": "A validação parou: {error}",
+      "cancelled": "Cancelada.",
+      "stages": {
+        "header_syntax": "Sintaxe do cabeçalho",
+        "header": "Cabeçalho",
+        "syntax": "Sintaxe",
+        "prerequisites": "Pré-requisitos",
+        "schema": "Esquema",
+        "normative_ia": "Regras normativas — acordos de implementação",
+        "normative_ip": "Regras normativas — proposições informais",
+        "industry_practices": "Práticas do setor",
+        "dice_rules": "Regras DiCE"
+      },
+      "status": {
+        "valid": "Válido",
+        "warning": "Avisos",
+        "invalid": "Inválido",
+        "skipped": "Não executado",
+        "failed": "Não foi possível executar"
+      },
+      "skippedBecause": "Não executado: {stage} falhou.",
+      "stageFailed": "Esta etapa não pôde ser executada: {reason}",
+      "ruleCrashed": "{rule} não pôde ser avaliada (um erro na regra, não no modelo): {error}",
+      "occurrences": "{count, plural, one {# ocorrência} other {# ocorrências}}",
+      "ruleDoc": "Abrir a documentação da regra",
+      "show": "Mostrar no visualizador",
+      "notFound": "O modelo não está mais aberto.",
+      "expected": "Esperado:",
+      "observed": "Observado:",
+      "showMore": "Mostrar mais {count}"
+    },
+    "sketch": {
+      "open": "Anotar a vista",
+      "canvas": "Anotações sobre a vista 3D",
+      "close": "Fechar",
+      "download": "Baixar PNG",
+      "createIssue": "Novo tópico BCF",
+      "issueCreated": "Tópico BCF criado a partir da vista atual com {count, plural, =0 {nenhuma marca} one {# marca} other {# marcas}}.",
+      "downloaded": "Salvo: {name}",
+      "failed": "Não foi possível salvar as anotações: {message}",
+      "noView": "Ainda não há uma vista 3D para capturar.",
+      "viewMoved": "A vista mudou — as marcas podem não apontar mais para o que apontavam.",
+      "restart": "Limpar e recomeçar",
+      "discarded": "Anotações fechadas — {count, plural, one {# marca descartada} other {# marcas descartadas}}.",
+      "undoDiscard": "Desfazer"
+    },
+    "envelopePanel": {
+      "loadModel": "Carregue um modelo para encontrar sua envoltória.",
+      "intro": "Os triângulos do próprio modelo que são vistos do exterior, encontrados só a partir da geometria: o IsExternal não é lido. O modelo é desenhado a partir de 96 direções, e cada triângulo que aparece em alguma delas faz parte da envoltória.",
+      "openingWidthLabel": "Ignorar vãos mais estreitos que",
+      "openingWidthHint": "Janelas, portas e aberturas mais estreitas que isso contam como fechadas, para que o interior não seja visto através delas. Vãos mais largos (portões, passagens, pátios) ficam abertos. Em 0 todos os vãos ficam abertos.",
+      "allOpen": "nenhum (todos abertos)",
+      "metres": "{value} m",
+      "compute": "Encontrar envoltória",
+      "recompute": "Recalcular",
+      "cancel": "Cancelar",
+      "clear": "Limpar",
+      "progress": "Encontrando a envoltória",
+      "progressValue": "{percent}% concluído",
+      "error": "Não foi possível calcular a envoltória: {message}",
+      "showOnly": "Mostrar só a envoltória",
+      "triangles": "Mantidos inteiros",
+      "ofTotal": "{count} de {total}",
+      "elements": "Elementos externos",
+      "computedWith": "Vãos ignorados abaixo de",
+      "stale": "Os controles deslizantes mudaram desde que isto foi calculado.",
+      "selectElements": "Selecionar elementos externos",
+      "visibilityHint": "Os elementos ocultos não contam nem bloqueiam a vista: oculte o terreno, os espaços ou o que não deva envolver o edifício, e recalcule.",
+      "minShareLabel": "Manter um triângulo inteiro quando pelo menos",
+      "minShareHint": "da sua área é vista do exterior em alguma vista. Um triângulo menos visível que isso (uma laje cuja borda sai da fachada como uma saliência) é substituído por um remendo: só a parte visível, dividida em pequenas peças no seu plano e com a sua cor. Em 0 todos os triângulos vistos ficam inteiros.",
+      "noPatches": "qualquer parte (sem remendos)",
+      "replaced": "Remendados",
+      "replacedValue": "{count} triângulos → {pieces} peças",
+      "computedShare": "Inteiros a partir de",
+      "exportIfc": "Exportar IFC",
+      "exportGlb": "Exportar GLB",
+      "exportHint": "A envoltória tal como está desenhada agora (triângulos mantidos e remendos, sem os elementos ocultos), um objeto por elemento só com a sua classe IFC. O IFC é IFC 4.3 nas coordenadas do próprio modelo; o GLB fica centralizado, com as matrizes para essas coordenadas e para o mapa nos extras da cena; CityJSON 2.0 e CityGML 2.0 são um edifício LoD3, com as superfícies classificadas (parede, cobertura, solo, janela, porta…) e em coordenadas do mapa.",
+      "straightEdges": "Remendos com bordas retas",
+      "straightEdgesHint": "Onde uma parede ou outro elemento encontra a superfície remendada, o remendo termina nessa linha em vez de em degraus.",
+      "simplify": "Simplificar superfícies planas",
+      "simplifyHint": "Triângulos vizinhos de um elemento, no mesmo plano e da mesma cor, são mesclados no menor número que cubra a mesma superfície. Cada vértice fica onde estava; uma superfície que não possa ser mesclada exatamente mantém seus triângulos.",
+      "drawn": "Triângulos da envoltória",
+      "drawnValue": "{before} → {after}",
+      "georefMapConversion": "Georreferenciado em {crs}, a partir do IfcMapConversion do modelo: o IFC recebe um IfcProjectedCRS e um IfcMapConversion, o GLB uma matriz para coordenadas leste, norte e altura.",
+      "georefSite": "Georreferenciado em {crs}, calculado a partir da latitude e longitude do terreno (o modelo não tem IfcMapConversion), girado para o seu norte verdadeiro.",
+      "georefAssumedCrs": "O modelo não indica um CRS, por isso o padrão é assumido.",
+      "georefNone": "O modelo não está georreferenciado: os dois arquivos ficam só nas coordenadas próprias dele. Georreferencie-o primeiro na aba Geo para exportá-lo no mapa.",
+      "exportCityJson": "Exportar CityJSON",
+      "exportCityGml": "Exportar CityGML"
+    },
+    "comparePanel": {
+      "setup": "Modelos a comparar",
+      "base": "A — revisão anterior (base)",
+      "head": "B — revisão nova",
+      "swap": "Trocar A e B",
+      "scope": "O que conta como alteração",
+      "scopes": {
+        "both": "Dados e geometria",
+        "data": "Só dados (atributos, propriedades, quantidades, tipo)",
+        "geometry": "Só geometria (forma e posição)"
+      },
+      "matchByContent": "Parear elementos reexportados pelo conteúdo",
+      "matchByContentHint": "Pareia elementos cujo GlobalId mudou mas o conteúdo não, em vez de considerá-los excluídos e adicionados novamente.",
+      "ignoreOpenings": "Ignorar aberturas",
+      "ignoreOpeningsHint": "Uma abertura acompanha sua porta ou janela, por isso contaria duas vezes a mesma alteração.",
+      "compare": "Comparar modelos",
+      "compareAgain": "Comparar de novo",
+      "status": {
+        "fingerprinting": "Lendo os dois modelos…",
+        "comparing": "Comparando…",
+        "idle": "",
+        "done": "",
+        "failed": ""
+      },
+      "sameModel": "Escolha dois modelos diferentes.",
+      "failed": "A comparação falhou: {error}",
+      "modelNotLoaded": "um dos modelos não está mais carregado",
+      "localOnly": "Os dois modelos são lidos neste navegador; nada é enviado.",
+      "needTwoModels": "Carregue duas revisões de um modelo — a anterior e a nova — para ver o que foi adicionado, excluído e modificado entre elas.",
+      "clear": "Encerrar a comparação",
+      "results": "Resultados da comparação",
+      "showStates": "Mostrar ou ocultar cada tipo de alteração",
+      "showState": "Mostrar estes na vista 3D",
+      "hideState": "Ocultar estes na vista 3D",
+      "states": {
+        "added": "Adicionados",
+        "modified": "Modificados",
+        "deleted": "Excluídos",
+        "unchanged": "Sem alterações"
+      },
+      "kinds": {
+        "data": "Dados",
+        "geometry": "Geometria",
+        "container": "Localização na estrutura"
+      },
+      "excluded": "Deixados de fora: {types}",
+      "ambiguous": "{count, plural, one {# grupo de elementos semelhantes não pôde ser pareado pelo conteúdo e é mostrado como excluído e adicionado} other {# grupos de elementos semelhantes não puderam ser pareados pelo conteúdo e são mostrados como excluídos e adicionados}}",
+      "identical": "Sem diferenças: todos os elementos são iguais nos dois modelos.",
+      "search": "Pesquisar por nome, classe ou GlobalId",
+      "noMatches": "Nenhum resultado.",
+      "detail": "O que mudou",
+      "onlyInHead": "Só em B: este elemento é novo.",
+      "onlyInBase": "Só em A: este elemento foi removido.",
+      "geometryChanged": "A forma ou a posição mudou.",
+      "containerChanged": "Está em outro pavimento ou espaço.",
+      "readingValues": "Lendo as duas versões…",
+      "noValueChanges": "Nenhum valor de atributo ou propriedade difere; a alteração está na organização dos dados (por exemplo, uma propriedade passou para outro conjunto).",
+      "detailFailed": "Não foi possível ler este elemento nos dois modelos.",
+      "absent": "ausente",
+      "empty": "vazio",
+      "columns": {
+        "name": "Nome",
+        "before": "A",
+        "after": "B"
+      },
+      "contentMatch": {
+        "renamed": "Pareado pelo conteúdo: só o GlobalId mudou.",
+        "moved": "Pareado pelo conteúdo: o mesmo elemento, deslocado.",
+        "reshaped": "Pareado pelo conteúdo: o mesmo elemento, com outra forma.",
+        "respecified": "Pareado pelo conteúdo: mesma forma e posição, dados diferentes."
+      }
+    }
+  },
+  "idsCreate": {
+    "header": {
+      "title": "IDS — Criar",
+      "description": "Escreva uma especificação IDS 1.0. Os valores das facetas são autocompletados a partir de um modelo carregado, e o arquivo é validado com o esquema da buildingSMART antes do download."
+    },
+    "modelForAutocomplete": "Modelo para autocompletar",
+    "autocompleteFromPlaceholder": "Autocompletar a partir de…",
+    "import": "Importar",
+    "newIds": "Novo IDS",
+    "newIdsStarted": "Um novo arquivo IDS foi iniciado.",
+    "newIdsFailed": "Não foi possível iniciar um novo arquivo IDS.",
+    "newIdsDialog": {
+      "title": "Iniciar um novo arquivo IDS?",
+      "description": "Isso limpa o editor atual e o respectivo rascunho salvo. Baixe primeiro o IDS atual se quiser mantê-lo.",
+      "cancel": "Cancelar",
+      "confirm": "Iniciar novo IDS"
+    },
+    "saveDraft": "Salvar rascunho",
+    "draftSaved": "Rascunho salvo neste dispositivo.",
+    "downloadIds": "Baixar .ids",
+    "downloadPdf": "Baixar PDF",
+    "pdfDownloaded": "{name} baixado",
+    "pdfFailed": "Não foi possível criar o PDF.",
+    "pdf": {
+      "reportTitle": "Relatório IDS em linguagem simples",
+      "metadataHeading": "Metadados do arquivo",
+      "noSpecifications": "Nenhuma especificação foi adicionada ainda.",
+      "specification": "{number}. {name}",
+      "identifier": "Identificador",
+      "ifcSchemas": "Esquemas IFC",
+      "instructions": "Instruções",
+      "filtersHeading": "Filtros e aplicabilidade",
+      "requirementsHeading": "Requisitos",
+      "requirement": "Requisito {number}",
+      "customOccurrence": "Limites de ocorrência: mínimo {min}, máximo {max}.",
+      "uri": "URI",
+      "page": "Página {page} de {total}",
+      "metadata": {
+        "title": "Título",
+        "description": "Descrição",
+        "author": "Autor",
+        "version": "Versão",
+        "date": "Data",
+        "milestone": "Marco",
+        "purpose": "Finalidade",
+        "copyright": "Direitos autorais"
+      }
+    },
+    "downloaded": "{name} baixado",
+    "imported": "{count, plural, one {# especificação importada.} other {# especificações importadas.}}",
+    "fileCouldNotBeRead": "Não foi possível ler esse arquivo.",
+    "fileMetadata": "Metadados do arquivo",
+    "resize": {
+      "specificationList": "Redimensionar a lista de especificações",
+      "previewPanel": "Redimensionar o painel de pré-visualização"
+    },
+    "documentTitleLabel": "Título do documento *",
+    "descriptionLabel": "Descrição",
+    "authorLabel": "Autor",
+    "versionLabel": "Versão",
+    "dateLabel": "Data",
+    "milestoneLabel": "Marco",
+    "purposeLabel": "Finalidade",
+    "copyrightLabel": "Direitos autorais",
+    "noSpecificationSelected": "Nenhuma especificação selecionada.",
+    "addOneHint": "Adicione uma à esquerda ou importe um arquivo <code>.ids</code> existente.",
+    "loadModelHint": "Carregue primeiro um modelo no visualizador, e os valores das facetas serão autocompletados a partir das classes, conjuntos de propriedades e classificações que ele realmente contém.",
+    "specList": {
+      "addSpecification": "Adicionar especificação",
+      "noneYet": "Ainda não há especificações. Adicione uma para começar a descrever o que um modelo deve conter.",
+      "reorder": "Reordenar {name}",
+      "duplicate": "Duplicar {name}",
+      "delete": "Excluir {name}",
+      "unnamedSpecification": "Especificação {index}",
+      "allEntities": "Todas as entidades",
+      "applicabilityCount": "{count, number} aplicabilidade(s)",
+      "requirementCount": "{count, plural, one {# requisito} other {# requisitos}}"
+    },
+    "previewPanel": {
+      "issues": {
+        "codes": {
+          "titleMissing": "O documento precisa de um título.",
+          "authorNotEmail": "O autor precisa ser um endereço de e-mail.",
+          "dateFormat": "A data precisa estar no formato AAAA-MM-DD.",
+          "noSpecifications": "Não há especificações, então este arquivo não verifica nada.",
+          "specNameMissing": "Esta especificação precisa de um nome.",
+          "duplicateName": "Outra especificação tem o mesmo nome, o que torna o relatório de validação ambíguo.",
+          "noSchema": "Esta especificação não declara nenhum esquema IFC.",
+          "noRequirements": "Esta especificação não tem requisitos, então qualquer modelo será aprovado.",
+          "applicabilityEmptyProhibits": "A aplicabilidade está vazia, então esta especificação proíbe todas as entidades do modelo.",
+          "applicabilityEmptyRequires": "A aplicabilidade está vazia, então estes requisitos se aplicam a todas as entidades do modelo. Raramente essa é a intenção.",
+          "occursOrder": "minOccurs ({min}) é maior que maxOccurs ({max}).",
+          "facetMissing": "{facet}: falta {field}.",
+          "facetEmpty": "{facet}: {field} está vazio.",
+          "restrictionEmpty": "{facet}: {field} é uma restrição sem condições.",
+          "patternInvalid": "{facet}: {field} tem um padrão que não é uma expressão regular válida.",
+          "boundsOrder": "{facet}: {field} tem um mínimo maior que o máximo.",
+          "dataTypeUppercase": "O tipo de dados da propriedade precisa estar todo em maiúsculas, por exemplo IFCLABEL."
+        },
+        "scoped": "{scope} — {problem}",
+        "scopes": {
+          "applicability": "Aplicabilidade",
+          "requirement": "Requisito"
+        },
+        "where": {
+          "document": "Documento",
+          "specification": "Especificação {index}"
+        },
+        "facets": {
+          "entity": "Entidade",
+          "partOf": "Parte de",
+          "classification": "Classificação",
+          "attribute": "Atributo",
+          "property": "Propriedade",
+          "material": "Material"
+        },
+        "fields": {
+          "entityName": "nome da entidade",
+          "predefinedType": "tipo predefinido",
+          "parentEntityName": "nome da entidade-mãe",
+          "parentPredefinedType": "tipo predefinido da entidade-mãe",
+          "classificationSystem": "sistema de classificação",
+          "classificationValue": "valor da classificação",
+          "attributeName": "nome do atributo",
+          "attributeValue": "valor do atributo",
+          "propertySet": "conjunto de propriedades",
+          "propertyName": "nome da propriedade",
+          "propertyValue": "valor da propriedade",
+          "materialValue": "valor do material"
+        }
+      },
+      "xml": "XML",
+      "naturalLanguage": "Linguagem simples",
+      "validating": "Validando…",
+      "validateAgainstSchema": "Validar com o esquema IDS",
+      "libxml2Hint": "libxml2 em WebAssembly, com o esquema da buildingSMART incluído. Sem rede, nada é enviado.",
+      "validAgainstSchema": "Válido segundo o esquema IDS 1.0 da buildingSMART.",
+      "schemaErrorCount": "{count, plural, one {# erro de esquema.} other {# erros de esquema.}}",
+      "schemaErrorCountNoun": "{count, plural, one {# erro de esquema} other {# erros de esquema}}",
+      "schemaValidationFailed": "A validação do esquema falhou.",
+      "schemaValidIds": "Esquema válido — IDS 1.0",
+      "lineNumber": "linha {line}: ",
+      "noAuthoringIssues": "Nenhum problema de autoria.",
+      "tabs": {
+        "issues": "Problemas",
+        "xml": "XML ao vivo",
+        "natural": "Leitura em linguagem simples desta especificação",
+        "naturalDisabled": "Selecione uma especificação para lê-la em linguagem simples"
+      }
+    },
+    "naturalLanguage": {
+      "unnamed": "Especificação sem nome",
+      "notSet": "ainda não definido",
+      "schemas": "Aplica-se a modelos {versions}.",
+      "appliesTo": "Aplica-se a",
+      "allConditions": "Uma entidade está no escopo quando todas estas condições são verdadeiras:",
+      "allEntities": "Todas as entidades do modelo estão no escopo.",
+      "applicability": {
+        "required": "Deve existir pelo menos uma entidade correspondente; todas devem cumprir os requisitos.",
+        "optional": "As entidades correspondentes podem estar ausentes; as que existirem devem cumprir os requisitos.",
+        "prohibited": "Não pode existir nenhuma entidade correspondente. Os requisitos são ignorados."
+      },
+      "occurrence": "Entidades correspondentes esperadas: pelo menos {min}, no máximo {max}.",
+      "unbounded": "sem limite",
+      "mustSatisfy": "Deve satisfazer",
+      "noRequirements": "Nenhum requisito foi adicionado ainda.",
+      "requirementsIgnored": "Os requisitos são ignorados porque as entidades correspondentes são proibidas.",
+      "instructions": "Instruções: {text}",
+      "cardinality": {
+        "required": "Deve cumprir esta condição: {condition}.",
+        "optional": "Se estiver presente, deve cumprir esta condição: {condition}.",
+        "prohibited": "Não deve cumprir esta condição: {condition}."
+      },
+      "entity": "Sua classe IFC é {name}",
+      "entityWithType": "Sua classe IFC é {name} com tipo predefinido {type}",
+      "parentWithType": "{name} com tipo predefinido {type}",
+      "partOf": "Faz parte de uma entidade cuja classe IFC é {parent}",
+      "partOfWithRelation": "Faz parte de uma entidade cuja classe IFC é {parent}, por meio de {relation}",
+      "classification": "Tem uma classificação no sistema {system}",
+      "classificationWithCode": "Tem a classificação {code} no sistema {system}",
+      "attribute": "Tem o atributo {name}",
+      "attributeWithValue": "Tem o atributo {name} com valor {value}",
+      "property": "Tem a propriedade {name} no conjunto de propriedades {set}",
+      "propertyWithDetails": "{property}, com {details}",
+      "propertyValue": "valor {value}",
+      "propertyDataType": "tipo de dados {type}",
+      "material": "Tem um material atribuído",
+      "materialWithValue": "Tem o material {value}",
+      "oneOf": "um de {values}",
+      "pattern": "correspondente ao padrão {value}",
+      "atLeast": "pelo menos {value}",
+      "greaterThan": "maior que {value}",
+      "atMost": "no máximo {value}",
+      "lessThan": "menor que {value}",
+      "exactLength": "com exatamente {value} caracteres",
+      "minLength": "com pelo menos {value} caracteres",
+      "maxLength": "com no máximo {value} caracteres",
+      "restrictedValue": "um valor {type} que é {constraints}",
+      "anyValueOfType": "qualquer valor {type}"
+    },
+    "dictionaryPicker": {
+      "stopUsing": "Deixar de usar {name}",
+      "useDictionary": "Usar um dicionário",
+      "add": "Adicionar",
+      "description": "Dicionários do buildingSMART Data Dictionary. Os escolhidos sugerem classes, conjuntos de propriedades e valores enquanto você escreve.",
+      "searchPlaceholder": "Pesquisar dicionários…",
+      "searchAriaLabel": "Pesquisar dicionários",
+      "loading": "Carregando dicionários…",
+      "worksWithoutThis": "A autoria funciona sem isso; apenas as sugestões ficam faltando.",
+      "noMatches": "Nenhum dicionário corresponde a “{search}”."
+    },
+    "facetKinds": {
+      "entity": "Entidade",
+      "partOf": "Parte de",
+      "classification": "Classificação",
+      "attribute": "Atributo",
+      "property": "Propriedade",
+      "material": "Material"
+    },
+    "facetHints": {
+      "entity": "A classe IFC e, opcionalmente, seu tipo predefinido.",
+      "partOf": "O elemento deve pertencer a um elemento pai por meio de uma relação IFC.",
+      "classification": "Uma referência de classificação — sistema e, opcionalmente, um código.",
+      "attribute": "Um atributo IFC nomeado e, opcionalmente, seu valor.",
+      "property": "Uma propriedade em um conjunto de propriedades e, opcionalmente, seu valor e tipo de dados.",
+      "material": "O material atribuído ao elemento."
+    },
+    "specEditor": {
+      "nameLabel": "Nome *",
+      "identifierLabel": "Identificador",
+      "ifcSchemas": "Esquemas IFC *",
+      "descriptionLabel": "Descrição",
+      "instructionsLabel": "Instruções",
+      "requirementTypeLabel": "Tipo de requisito",
+      "requirementTypeHint": "Cardinalidade da própria especificação: quantas entidades que atendem aos filtros precisam existir. Os novos requisitos começam com este tipo; cada requisito mantém sua própria cardinalidade abaixo. Entidade e Parte de não podem ser opcionais.",
+      "filters": "Filtros",
+      "appliesTo": "Aplica-se a",
+      "appliesToHint": "A quais entidades esta especificação se refere. Todas as facetas devem corresponder. Deixe vazio para incluir todas as entidades do modelo.",
+      "mustSatisfy": "Deve satisfazer",
+      "mustSatisfyHint": "O que as entidades correspondentes são obrigadas a ter. Cada uma tem sua própria cardinalidade.",
+      "addFacet": "Adicionar faceta",
+      "noFacets": "Nenhuma faceta.",
+      "facetCount": "{count, plural, one {# faceta} other {# facetas}}",
+      "collapseAll": "Recolher tudo",
+      "expandAll": "Expandir tudo",
+      "cardinality": {
+        "required": "Obrigatório",
+        "optional": "Opcional",
+        "prohibited": "Proibido"
+      }
+    },
+    "facetEditor": {
+      "collapseFacet": "Recolher faceta de {label}",
+      "expandFacet": "Expandir faceta de {label}",
+      "removeFacet": "Remover faceta de {label}",
+      "cardinalityAriaLabel": "Cardinalidade",
+      "ifcClass": "Classe IFC",
+      "predefinedType": "Tipo predefinido",
+      "relationship": "Relação",
+      "anyRelationship": "Qualquer relação",
+      "parentIfcClass": "Classe IFC do elemento pai",
+      "system": "Sistema",
+      "code": "Código",
+      "attributeName": "Nome do atributo",
+      "value": "Valor",
+      "propertySet": "Conjunto de propriedades",
+      "propertyName": "Nome da propriedade",
+      "valuesFromBsddCount": "{count, plural, one {# valor do bSDD:} other {# valores do bSDD:}}",
+      "dataType": "Tipo de dados",
+      "replaceWith": "Substituir por",
+      "use": "Usar",
+      "useThe": "Usar o",
+      "replaceWithThe": "Substituir pelo",
+      "fromBsddSuffix": "do bSDD",
+      "numericUnknownHint": "O bSDD diz que isto é um número real, mas não qual é a medida IFC — isso é específico de cada propriedade, então precisa ser escolhido aqui (<code>IFCTHERMALTRANSMITTANCEMEASURE</code>, <code>IFCPOSITIVELENGTHMEASURE</code>, …). Uma medida errada não corresponde a nenhum elemento e informa uma aprovação sobre nada.",
+      "material": "Material",
+      "materialHint": "Deixe vazio para exigir qualquer material.",
+      "instructionsLabel": "Instruções",
+      "uri": "URI",
+      "addUri": "+ URI",
+      "clear": "Limpar",
+      "bsddUri": "URI do bSDD"
+    },
+    "valueEditor": {
+      "value": "Valor",
+      "restriction": "Restrição",
+      "remove": "Remover {label}",
+      "family": {
+        "enumeration": "Um de",
+        "pattern": "Corresponde a",
+        "bounds": "Entre",
+        "length": "Comprimento"
+      },
+      "baseType": "Tipo base de {label}",
+      "allowedValue": "Valor permitido de {label}",
+      "removeValue": "Remover {value}",
+      "patternAriaLabel": "Padrão de {label}",
+      "invalidRegex": "Não é uma expressão regular válida.",
+      "regexHint": "Regex XSD. É ancorada ao valor inteiro — não é preciso usar ^ ou $.",
+      "boundsMinInclusive": "Mín (≥)",
+      "boundsMaxInclusive": "Máx (≤)",
+      "boundsMinExclusive": "Mín (>)",
+      "boundsMaxExclusive": "Máx (<)",
+      "lengthExactly": "Exatamente",
+      "lengthMinLength": "Pelo menos",
+      "lengthMaxLength": "No máximo"
+    }
+  },
+  "signSetup": {
+    "title": "Configuração da assinatura",
+    "description": "O que precisa estar instalado nesta máquina para que um Cartão de Cidadão possa assinar.",
+    "checking": "Verificando…",
+    "checkAgain": "Verificar novamente",
+    "cmdNotSupportedTitle": "A Chave Móvel Digital não é compatível",
+    "cmdNotSupportedBody": "Este aplicativo assina apenas com o <strong>Cartão de Cidadão físico</strong>. A Chave Móvel Digital é um serviço de assinatura remota: usá-la significaria enviar um resumo (digest) do seu modelo para fora desta máquina, exatamente o que este aplicativo foi criado para não fazer. Para assinar com a CMD, use o aplicativo oficial para desktop Autenticação.gov.",
+    "autenticacaoGovLink": "Aplicativo para desktop Autenticação.gov",
+    "onThisMachine": "Nesta máquina",
+    "signingCompanionTitle": "O companion de assinatura",
+    "signingCompanionBody": "Um navegador não consegue se comunicar com um cartão inteligente, por isso um pequeno programa local faz isso. Instale-o uma vez; ele inicia junto com a sua sessão e esta página se pareia com ele sozinha. Não há nada para copiar.",
+    "noInstallerPublished": "Não há instalador publicado para esta implantação. Gere um com <code>companion/packaging/build_macos.sh</code> ou <code>build_windows.ps1</code>, ou execute a partir do código-fonte com <code>pip install ./companion &amp;&amp; dice-companion</code>. Veja <code>companion/packaging/README.md</code>.",
+    "differentMachine": "Outra máquina?",
+    "pairedAndReady": "Pareado e pronto.",
+    "companionDigestOnly": "O companion recebe metadados da assinatura com resumos criptográficos dos documentos — nunca recebe o modelo nem o PIN, que o middleware do cartão pede em sua própria janela.",
+    "whatEachPieceDoes": "O que cada peça faz",
+    "cardReaderTitle": "Leitor de cartões",
+    "cardReaderBody": "Qualquer leitor CCID. Um CC v2 também pode ser lido sem contato, o que exige o CAN impresso no cartão.",
+    "middlewareTitle": "Middleware Autenticação.gov",
+    "middlewareBody": "Fornece o <code>pteidpkcs11</code>, o módulo PKCS#11 que se comunica com o cartão. Ele abre sua própria janela de PIN — este aplicativo nunca vê, transmite nem armazena o seu PIN.",
+    "extensionTitle": "Extensão do navegador e aplicativo nativo",
+    "extensionBody": "Um navegador não consegue acessar um cartão inteligente: o WebCrypto não tem acesso ao token e o WebAuthn não consegue operar uma chave de assinatura qualificada. Um companion instalado localmente é inevitável.",
+    "getIt": "Obter",
+    "statusPresent": " — presente",
+    "statusMissing": " — ausente",
+    "statusUnknown": " — não pode ser detectado pelo navegador",
+    "noProviderLabel": "Provedor de assinatura",
+    "noProviderRemedy": "Não foi possível carregar nenhum provedor de assinatura neste navegador.",
+    "download": {
+      "macos-arm64": "Baixar para macOS (Apple Silicon)",
+      "macos-x64": "Baixar para macOS (Intel)",
+      "windows": "Baixar para Windows"
+    },
+    "platform": {
+      "macos-arm64": "macOS (Apple Silicon)",
+      "macos-x64": "macOS (Intel)",
+      "windows": "Windows"
+    },
+    "warning": {
+      "macos": "Ainda não está assinado pela Apple, então o macOS dirá “desenvolvedor não identificado”. Clique com o botão direito no arquivo baixado e escolha Abrir.",
+      "windows": {
+        "installer": "Ainda não tem assinatura de código, então o SmartScreen exibirá um aviso na primeira execução. Escolha “Mais informações” e depois “Executar assim mesmo”.",
+        "program": "É o próprio programa, não um instalador: execute-o e mantenha-o em execução (ele ainda não inicia com o Windows). Não tem assinatura de código, então o SmartScreen exibirá um aviso na primeira execução — escolha “Mais informações” e depois “Executar assim mesmo”."
+      }
+    },
+    "checks": {
+      "companion": {
+        "label": "Companion de assinatura DiCE-IFC"
+      },
+      "companionNotRunning": {
+        "remedy": "Não está em execução. Baixe-o e instale-o abaixo e depois inicie-o — esta página se pareia com ele sozinha."
+      },
+      "companionRefusing": {
+        "remedy": "O companion está em execução, mas não aceita este site ({origin}). Instale o companion oferecido abaixo, que foi criado para este site — ou adicione {origin} às origens permitidas do companion (veja companion/packaging/README.md) e reinicie-o."
+      },
+      "middleware": {
+        "label": "Middleware Autenticação.gov (pteid)",
+        "remedy": "Instale o aplicativo Autenticação.gov — ele fornece o módulo PKCS#11 de que o cartão precisa."
+      },
+      "reader": {
+        "label": "Leitor de cartões inteligentes",
+        "remedy": "Conecte um leitor de cartões ou use um leitor sem contato com o CAN do cartão."
+      },
+      "readerNamed": {
+        "label": "Leitor — {reader}"
+      },
+      "card": {
+        "label": "Cartão de Cidadão",
+        "remedy": "Insira o cartão no leitor."
+      },
+      "paired": {
+        "label": "Pareado com este navegador"
+      },
+      "notPaired": {
+        "remedy": "O companion está em execução, mas não foi pareado. Atualize-o — as versões anteriores à {version} não têm o endpoint /pair e exigiam colar um token manualmente."
+      }
+    }
+  },
+  "signVerify": {
+    "title": "Verificar uma assinatura",
+    "description": "Solte um contêiner assinado para recalcular o hash do seu conteúdo e verificar a assinatura. Nada é enviado.",
+    "checking": "Verificando…",
+    "openContainer": "Abrir contêiner",
+    "fileCouldNotBeRead": "Não foi possível ler esse arquivo.",
+    "noContainerOpened": "Nenhum contêiner aberto.",
+    "openSignedHint": "Abra um <code>.ifczip</code> ou <code>.bcf</code> assinado.",
+    "dropHint": "Ou solte-o aqui.",
+    "unsupportedFile": "Não é possível verificar {names}. Esperado: {extensions}.",
+    "onlyOne": "Só um contêiner é verificado por vez — verificando {name}.",
+    "signatureValid": "Assinatura válida — o conteúdo é exatamente o que foi assinado",
+    "signatureNotValid": "Assinatura inválida",
+    "notATrustDecision": "<strong>Isto não é uma decisão de confiança.</strong> Prova que o conteúdo não mudou desde que foi assinado e que o signatário detinha a chave do certificado abaixo. Saber se esse certificado é um certificado qualificado português genuíno, e se foi revogado, exige a lista de confiança e um respondedor OCSP — dados que um navegador não consegue obter diretamente. Essa verificação ainda não está implementada.",
+    "contents": "Conteúdo",
+    "valid": "Válida",
+    "invalid": "Inválida",
+    "signedBy": "Assinado por",
+    "issuedBy": "Emitido por",
+    "serial": "Número de série",
+    "signingTime": "Hora da assinatura",
+    "certificateValid": "Certificado válido",
+    "certificateValidRange": "{from} a {to}",
+    "signatureMaths": "Matemática da assinatura",
+    "verified": "Verificada",
+    "failed": "Falhou",
+    "whatItCovers": "O que abrange",
+    "signedProperties": "Propriedades assinadas (hora da assinatura e certificado)",
+    "notInContainer": "— não está no contêiner",
+    "contentChanged": "— conteúdo alterado",
+    "timestamp": {
+      "label": "Carimbo de tempo",
+      "none": "Nenhum — a hora da assinatura é apenas a que o computador do signatário declarou",
+      "present": "{time}, por {tsa}",
+      "mismatch": "Não corresponde a esta assinatura: {problem}"
+    },
+    "reason": "Motivo",
+    "location": "Local",
+    "professionalAttributes": "Atributos profissionais",
+    "certifiedAttributes": "{count, plural, one {# atributo certificado, não verificado} other {# atributos certificados, não verificados}}",
+    "detailsNote": "O motivo e o local são o que o signatário declarou ao assinar; ninguém os confirmou."
+  },
+  "ifcVerify": {
+    "description": "Verifique assinaturas dentro de arquivos IFC e em contêineres IFCZIP ou BCF. Adicione um ou vários arquivos; a verificação é feita localmente.",
+    "formatsTitle": "Formatos de assinatura compatíveis",
+    "formatsHint": "Os arquivos .ifc simples são verificados quanto a assinaturas incorporadas no formato buildingSMART. Os contêineres IFCZIP, BCF e ASiC são verificados quanto às assinaturas que contêm.",
+    "localHint": "Os arquivos ficam no seu dispositivo. Não é necessário cartão, companion ou PIN para verificá-los.",
+    "signFiles": "Assinar arquivos IFC",
+    "queue": "Arquivos para verificar ({count})",
+    "clear": "Limpar arquivos",
+    "dropHint": "Adicione arquivos IFC ou contêineres assinados, ou solte vários aqui para verificá-los em conjunto.",
+    "status": "Status",
+    "verified": "Integridade verificada",
+    "notVerified": "Não verificada",
+    "checkingFile": "Verificando {name}…",
+    "duplicate": "Já selecionado: {name}. Remova-o ou limpe a lista antes de adicionar outro arquivo com este nome.",
+    "results": "Resultados da verificação",
+    "embedded": "Dentro do IFC",
+    "container": "Contêiner assinado",
+    "signatureNumber": "Assinatura {count}",
+    "certificateDates": "Datas do certificado"
+  },
+  "ifcSign": {
+    "verifySignatures": "Verificar assinaturas",
+    "description": "Assine um ou vários modelos com o seu Cartão de Cidadão. Escolha um contêiner IFCZIP ou uma assinatura dentro de cada arquivo IFC.",
+    "format": "Formato de saída",
+    "ifczip": "Contêiner IFCZIP",
+    "embedded": "Dentro do arquivo IFC",
+    "embeddedHint": "Cada modelo é assinado separadamente e continua sendo um arquivo .ifc. O cartão pode pedir o PIN de Assinatura para cada arquivo. Todos os arquivos são processados localmente, um de cada vez.",
+    "compatibility": "Arquivos compatíveis e detalhes da assinatura",
+    "queue": "Arquivos para assinar ({count})",
+    "clear": "Limpar arquivos",
+    "dropHint": "Adicione vários arquivos ou solte-os aqui para assiná-los em lote.",
+    "incompatible": "Requer o formato IFCZIP",
+    "incompatibleHint": "A assinatura dentro do arquivo só aceita arquivos .ifc simples. Remova os arquivos incompatíveis ou escolha IFCZIP. Sua seleção foi mantida.",
+    "verifyContainer": "Verificar uma assinatura IFCZIP",
+    "progress": "Arquivo {current} de {total} —",
+    "outputs": "Arquivos assinados",
+    "downloadAll": "Baixar todos (.zip)",
+    "packing": "Preparando o download…",
+    "archiveHint": "Baixar todos reúne os arquivos assinados em um ZIP por conveniência. Cada arquivo mantém sua própria assinatura ao ser extraído.",
+    "downloadFailed": "Não foi possível preparar o download do ZIP. Os arquivos assinados continuam disponíveis individualmente.",
+    "partial": "Os arquivos concluídos continuam disponíveis abaixo. Erros do dispositivo ou o cancelamento interrompem o restante do lote; remova os arquivos concluídos da seleção antes de tentar novamente.",
+    "unsupportedAlgorithm": "O dispositivo de assinatura retornou um algoritmo não compatível. Verifique o cartão e a configuração da assinatura.",
+    "errors": {
+      "empty-selection": "Adicione pelo menos um arquivo para assinar.",
+      "duplicate-name": "Já existe um arquivo com este nome na seleção. Renomeie um dos arquivos antes de adicioná-lo.",
+      "unsupported-format": "Um ou mais arquivos selecionados não são compatíveis com este formato de saída.",
+      "invalid-mode": "A assinatura dentro do IFC cria uma assinatura por arquivo. Escolha IFCZIP para uma única assinatura que abranja vários arquivos."
+    },
+    "cosign": {
+      "hint": "Os arquivos que alguém já assinou recebem a sua assinatura acrescentada, e cada um mantém o formato, as assinaturas e o nome. Em um IFCZIP, a sua assinatura fica ao lado das outras e abrange o modelo, de modo que cada uma vale por si. Dentro de um IFC, ela vem depois da última e abrange o modelo e todas as assinaturas anteriores.",
+      "checking": "Verificando as assinaturas…",
+      "signedBy": "{count, plural, one {Assinado por {names}} other {Assinado por {names} (# assinaturas)}}: a sua assinatura será acrescentada.",
+      "notSigned": "Ainda não está assinado: será assinado no formato de saída escolhido acima.",
+      "invalid": "Uma assinatura deste arquivo não é válida: ele foi alterado depois de assinado, por isso a sua não pode ser acrescentada.",
+      "verified": "Todas as assinaturas de cada arquivo, incluindo a sua, foram verificadas antes do download.",
+      "errors": {
+        "not-signed": "Este arquivo não tem nenhuma assinatura à qual acrescentar a sua.",
+        "existing-invalid": "Uma assinatura deste arquivo não é válida: o arquivo foi alterado depois de assinado. A sua assinatura não foi acrescentada.",
+        "uncovered-payload": "Este IFCZIP contém um arquivo que nenhuma assinatura existente abrange, adicionado depois da assinatura. A sua assinatura não foi acrescentada.",
+        "already-signer": "O seu cartão já assinou este arquivo.",
+        "too-many-signatures": "Este IFC já tem 16 assinaturas, o máximo que este formato permite.",
+        "result-invalid": "O arquivo coassinado não foi validado, por isso não é disponibilizado. Nada foi alterado; tente novamente."
+      }
+    }
+  },
+  "embeddedSign": {
+    "title": "Assinar no IFC",
+    "description": "Use o seu Cartão de Cidadão português e o companion local para baixar um arquivo .ifc assinado.",
+    "setup": "Verificar a configuração da assinatura",
+    "zipLink": "Assinar com IFCZIP",
+    "otherProvider": "Provedor de assinatura de teste ou alternativo selecionado: {provider}. Este não é o fluxo do Cartão de Cidadão com o companion.",
+    "howTitle": "Um arquivo IFC, com a assinatura incluída",
+    "how": "Selecione um IFC, conecte o leitor de cartões e inicie o companion. Digite o PIN de Assinatura somente na janela do middleware Autenticação.gov. O modelo fica no navegador; só o resumo criptográfico e os metadados da assinatura chegam ao companion local.",
+    "compatibility": "A assinatura é acrescentada em um comentário CMS no formato buildingSMART. São compatíveis arquivos .ifc STEP em ASCII, incluindo Unicode com sequências de escape STEP. As assinaturas existentes são preservadas: use Verificar para arquivos assinados. Escolha o formato IFCZIP para arquivos IFCZIP ou IFCXML. Outras ferramentas precisam ser compatíveis com este formato para verificá-lo; o validador do Autenticação.gov não aceita diretamente arquivos IFC assinados.",
+    "normalization": "Este formato exclui os caracteres de controle, incluindo quebras de linha e tabulações, da verificação de integridade. Os espaços e o conteúdo do modelo continuam protegidos. O arquivo baixado preserva os bytes originais do modelo.",
+    "file": "Arquivo IFC",
+    "empty": "Escolha um arquivo .ifc ou solte-o aqui.",
+    "choose": "Escolher IFC",
+    "sign": "Assinar dentro do IFC",
+    "verify": "Verificar assinatura incorporada",
+    "ready": "IFC assinado pronto",
+    "download": "Baixar IFC assinado",
+    "verification": "Verificação da assinatura",
+    "valid": "Integridade da assinatura verificada",
+    "invalid": "Não foi possível verificar a assinatura: conteúdo alterado, assinatura inválida ou perfil de assinatura não compatível.",
+    "signer": "Certificado do signatário",
+    "issuer": "Emissor do certificado",
+    "time": "Hora de assinatura declarada (sem carimbo de tempo)",
+    "phases": {
+      "reading": "Lendo o IFC e calculando o resumo localmente…",
+      "certificate": "Verificando o companion e lendo o certificado de assinatura…",
+      "signing": "Digite o PIN de Assinatura na janela do middleware do cartão. Este aplicativo nunca o vê.",
+      "verifying": "Verificando a assinatura incorporada localmente…"
+    },
+    "errors": {
+      "invalid-ifc": "Este não é um arquivo IFC STEP compatível. Verifique o cabeçalho e os limites das seções.",
+      "non-ascii": "Este formato de assinatura requer codificação STEP em ASCII. Exporte o texto com sequências de escape Unicode STEP ou escolha o formato IFCZIP para assinar este arquivo sem alterá-lo.",
+      "already-signed": "Este IFC já contém uma assinatura, então a sua é acrescentada a ela em vez de assiná-lo de novo; use Verificar para validá-la.",
+      "invalid-signature": "A assinatura ou a estrutura do arquivo é inválida. Nenhum arquivo assinado foi gerado.",
+      "unsigned-file": "Este IFC não contém uma assinatura incorporada.",
+      "unsupported-format": "Selecione um arquivo .ifc simples. Este formato de arquivo ou de assinatura não é compatível aqui.",
+      "not-ready": "O companion do cartão não está pronto. Conecte o cartão e verifique a configuração da assinatura.",
+      "cancelled": "A assinatura foi cancelada.",
+      "pin-incorrect": "O PIN não foi aceito pelo cartão.",
+      "pin-blocked": "O PIN de Assinatura está bloqueado. Desbloqueie-o com o Autenticação.gov.",
+      "card-changed": "O cartão mudou durante a assinatura. Nenhum arquivo assinado foi gerado.",
+      "unsupported-algorithm": "Este formato requer um cartão compatível com SHA-256 com RSA ou ECDSA P-256.",
+      "unknown": "A operação falhou. Verifique o arquivo e o companion e tente novamente."
+    }
+  },
+  "signModule": {
+    "signedReady": "Assinado. O contêiner está pronto para download.",
+    "signedCount": "{count} contêineres assinados.",
+    "signingFailed": "A assinatura falhou.",
+    "addFiles": "Adicionar arquivos",
+    "signing": "Assinando…",
+    "sign": "Assinar",
+    "signingWithProvider": "Assinando com o provedor <strong>{provider}</strong>. Estas assinaturas são criptograficamente válidas, mas não têm valor legal — não foram feitas com um Cartão de Cidadão.",
+    "signatureMode": "Modo de assinatura",
+    "oneSignatureAllFiles": "Uma assinatura para todos os arquivos",
+    "oneSignaturePerFile": "Uma assinatura por arquivo",
+    "theFilesWord": "os",
+    "theFilesPhrase": "os arquivos",
+    "combinedModeHint": "<strong>Uma única digitação do PIN.</strong> Todos os {count} arquivos vão para um único contêiner protegido por uma assinatura. Se você retirar um arquivo do contêiner, ele deixa de ser verificável de forma independente.",
+    "perFileModeHint": "<strong>Uma digitação do PIN por arquivo.</strong> Cada arquivo tem seu próprio contêiner, que pode ser verificado, e enviado, de forma totalmente independente.",
+    "filesQueued": "Arquivos na fila para assinatura",
+    "fileColumn": "Arquivo",
+    "sizeColumn": "Tamanho",
+    "removeFile": "Remover {name}",
+    "pinInOwnWindow": "O middleware do cartão está pedindo o seu PIN de Assinatura em sua própria janela. Este aplicativo nunca o vê.",
+    "checkSigningSetup": "Verifique a sua configuração de assinatura",
+    "signedContainers": "Contêineres assinados",
+    "fileCount": "{count, plural, one {# arquivo} other {# arquivos}}",
+    "download": "Baixar",
+    "stillValidContainer": "Cada contêiner continua sendo um {kind} válido — outras ferramentas o leem sem alterações, e ferramentas que reconhecem assinaturas leem<code> META-INF/</code>. <verifyLink>Verifique um</verifyLink>.",
+    "noFilesSelected": "Nenhum arquivo selecionado.",
+    "addFilesHint": "Adicione {kind} para assiná-los com o Cartão de Cidadão.",
+    "dropHint": "Ou solte os arquivos aqui.",
+    "unsupportedFiles": "Não assinados: {names}. Esperado: {extensions}.",
+    "ifcModels": "modelos IFC",
+    "bcfIssueSets": "conjuntos de tópicos BCF",
+    "phaseCertificate": "Lendo o certificado de assinatura do cartão…",
+    "phasePreparing": "Calculando o resumo de {fileName}…",
+    "phaseAwaitingPin": "Aguardando o PIN de Assinatura ({current} de {total})…",
+    "phaseAssembling": "Montando o contêiner…",
+    "phaseDone": "Concluído.",
+    "errorNotReady": "O companion do cartão não está disponível. Verifique a sua configuração de assinatura.",
+    "errorCancelled": "A assinatura foi cancelada.",
+    "errorPinIncorrect": "O PIN não foi aceito pelo cartão.",
+    "errorPinBlocked": "O PIN de Assinatura está bloqueado. Desbloqueie-o com o aplicativo Autenticação.gov.",
+    "errorCardChanged": "O cartão mudou durante a assinatura. Nada foi assinado — tente novamente.",
+    "timestamp": {
+      "add": "Adicionar um carimbo de tempo de {name}",
+      "addUnnamed": "Adicionar um carimbo de tempo",
+      "hint": "Assim fica comprovado que a assinatura existia nesse momento, e ela continua verificável depois que o certificado expirar. Apenas um resumo (hash) da assinatura é enviado à autoridade de carimbo de tempo — nunca os seus arquivos.",
+      "notConfigured": "Esta implantação não tem autoridade de carimbo de tempo, então a assinatura traz apenas a hora que o seu computador declara.",
+      "stamped": "Carimbo de tempo de {time}",
+      "failed": "Assinado, mas sem carimbo de tempo: {error}",
+      "addCartao": "Adicionar um carimbo de tempo gratuito do serviço do Cartão de Cidadão",
+      "source": "Autoridade de carimbo de tempo",
+      "cartaoService": "Cartão de Cidadão (gratuito, por meio do companion)",
+      "deploymentService": "Autoridade de carimbo de tempo deste site",
+      "cartaoHint": "Solicitado a partir deste computador, por meio do companion de assinatura, como faz o aplicativo Autenticação.gov. O serviço permite 20 carimbos a cada 20 minutos; {remaining, plural, =0 {no momento não resta nenhum} one {resta #} other {restam #}}.",
+      "cartaoShort": "Só {remaining} destas {count} assinaturas podem receber carimbo de tempo agora; as demais serão assinadas sem ele. Assine-as mais tarde para carimbar todas.",
+      "limitReached": "Assinado, mas sem carimbo de tempo: foi atingido o limite do serviço do Cartão de Cidadão, de 20 carimbos a cada 20 minutos. A assinatura é válida sem ele.",
+      "companionOutdated": "Atualize o companion de assinatura para adicionar um carimbo de tempo gratuito do serviço do Cartão de Cidadão."
+    },
+    "phaseTimestamping": "Solicitando o carimbo de tempo à autoridade…"
+  },
+  "signPages": {
+    "ifc": {
+      "title": "Assinar IFC",
+      "description": "Assine modelos com o Cartão de Cidadão. O contêiner continua sendo um ifcZIP válido; a assinatura fica em META-INF/."
+    },
+    "bcf": {
+      "title": "Assinar BCF",
+      "description": "Assine conjuntos de tópicos com o Cartão de Cidadão. O contêiner continua sendo um zip BCF válido; a assinatura fica em META-INF/."
+    }
+  },
+  "bcf": {
+    "topicDetail": {
+      "loadModelFirst": "Abra o visualizador e carregue um modelo primeiro.",
+      "viewpointCaptured": "Ponto de vista capturado da vista atual.",
+      "topicTitle": "Título do tópico",
+      "delete": "Excluir",
+      "status": "Status",
+      "priority": "Prioridade",
+      "type": "Tipo",
+      "assignedTo": "Atribuído a",
+      "stage": "Fase",
+      "dueDate": "Prazo",
+      "description": "Descrição",
+      "descriptionPlaceholder": "O que está errado e o que precisa ser feito?",
+      "viewpoints": "Pontos de vista",
+      "captureCurrentView": "Capturar vista atual",
+      "noViewpoints": "Nenhum ponto de vista. Enquadre uma vista no visualizador e capture-a aqui.",
+      "documents": "Documentos",
+      "relatedTopics": "Tópicos relacionados",
+      "notInThisFile": "{guid}… (não está neste arquivo)",
+      "createdBy": "Criado em {date} por {author}",
+      "modified": "modificado em {date}",
+      "attachedDocument": "Documento anexado",
+      "labels": "Etiquetas",
+      "removeLabel": "Remover etiqueta {label}",
+      "addLabelPlaceholder": "Adicionar uma etiqueta…",
+      "comments": "Comentários",
+      "deleteComment": "Excluir comentário",
+      "unknownAuthor": "desconhecido",
+      "addCommentPlaceholder": "Adicionar um comentário…",
+      "newComment": "Novo comentário",
+      "addComment": "Adicionar comentário",
+      "unknownDate": "desconhecida",
+      "annotateNow": "Anotar",
+      "annotationsSaved": "{count, plural, =0 {Anotações removidas da imagem.} one {# anotação salva na imagem.} other {# anotações salvas na imagem.}}",
+      "annotationsFailed": "Não foi possível salvar as anotações: {message}"
+    },
+    "viewpointCard": {
+      "loadModelFirst": "Carregue o modelo no visualizador primeiro — não há onde restaurar.",
+      "missingElements": "{count, plural, one {# elemento não está presente} other {# elementos não estão presentes}} nos modelos carregados",
+      "skippedPlanes": "{count, plural, one {# plano de corte inclinado não suportado foi ignorado} other {# planos de corte inclinados não suportados foram ignorados}}",
+      "viewpointRestoredWithCaveats": "Ponto de vista restaurado — {caveats}.",
+      "viewpointRestored": "Ponto de vista restaurado.",
+      "couldNotOpen": "Não foi possível abrir esse ponto de vista.",
+      "snapshotFor": "Imagem de {title}",
+      "noSnapshot": "Sem imagem",
+      "openViewpoint": "Abrir ponto de vista",
+      "deleteViewpoint": "Excluir ponto de vista",
+      "update": "Atualizar com a vista atual",
+      "updated": "Ponto de vista atualizado com a vista atual.",
+      "updatedWithAnnotations": "Ponto de vista atualizado com a vista atual. {count, plural, one {Sua anotação foi mantida} other {Suas # anotações foram mantidas}} — confirme que {count, plural, one {continua apontando} other {continuam apontando}} para o lugar certo.",
+      "updateFailed": "Não foi possível atualizar o ponto de vista: {message}",
+      "undo": "Desfazer",
+      "annotate": "Anotar a imagem",
+      "annotateNoSnapshot": "Este ponto de vista não tem imagem para anotar"
+    },
+    "picture": {
+      "add": "Adicionar imagem",
+      "addHint": "Adicione uma imagem do computador como ponto de vista — uma foto da obra, um esboço, uma captura de tela de outra ferramenta. A câmera e os elementos da vista atual são salvos com ela, como em Capturar.",
+      "added": "“{name}” adicionada como ponto de vista, com a câmera e os elementos da vista atual.",
+      "addedPictureOnly": "“{name}” adicionada apenas como imagem: não há modelo aberto, por isso não há câmera nem elementos para salvar.",
+      "replace": "Substituir a imagem por uma do computador",
+      "replaceShort": "Substituir imagem",
+      "replaced": "Imagem substituída por “{name}”.",
+      "view": "Ver imagem",
+      "viewTitle": "Imagem — {title}",
+      "untitled": "Tópico sem título",
+      "size": "{width} × {height} px",
+      "annotate": "Anotar",
+      "pictureOnly": "Apenas imagem — sem câmera nem elementos",
+      "nothingToOpen": "Este ponto de vista é apenas uma imagem: não há câmera nem elementos para restaurar. Use “Atualizar com a vista atual” para atribuir isso a ele.",
+      "errors": {
+        "notImage": "“{name}” não é uma imagem.",
+        "tooLarge": "“{name}” tem mais de {megabytes} MB.",
+        "unreadable": "Não foi possível ler “{name}” como imagem. Tente um PNG ou JPEG."
+      }
+    },
+    "report": {
+      "eyebrow": "Relatório de tópicos BCF",
+      "untitledProject": "Projeto sem nome",
+      "generated": "Gerado em",
+      "generatedBy": "Gerado por",
+      "scope": "Tópicos",
+      "scopes": {
+        "all": "{total, plural, one {# tópico} other {Todos os # tópicos}}",
+        "filtered": "{count} de {total, plural, one {# tópico} other {# tópicos}}, conforme o filtro da lista",
+        "selected": "{count} selecionados de {total, plural, one {# tópico} other {# tópicos}}"
+      },
+      "source": "Arquivo BCF",
+      "noTopics": "Não há tópicos para o relatório.",
+      "byStatus": "Tópicos por status",
+      "summary": "Resumo",
+      "topics": "Tópicos",
+      "none": "(nenhum)",
+      "page": "Página {page} de {total}",
+      "untitledTopic": "Tópico sem título",
+      "fields": {
+        "title": "Título",
+        "status": "Status",
+        "priority": "Prioridade",
+        "type": "Tipo",
+        "stage": "Fase",
+        "labels": "Etiquetas",
+        "assignedTo": "Atribuído a",
+        "dueDate": "Prazo",
+        "created": "Criado",
+        "modified": "Alterado"
+      },
+      "description": "Descrição",
+      "viewpoints": "Pontos de vista ({count})",
+      "viewpoint": "Ponto de vista {number}",
+      "pictureOnly": "apenas imagem",
+      "snapshotUnreadable": "Não foi possível ler a imagem.",
+      "noSnapshot": "Sem imagem.",
+      "comments": "Comentários ({count})",
+      "unknownAuthor": "Autor desconhecido",
+      "onViewpoint": "no ponto de vista {number}",
+      "references": "Referências",
+      "document": "Documento",
+      "guid": "GUID do tópico"
+    },
+    "filterBar": {
+      "status": "Status",
+      "priority": "Prioridade",
+      "type": "Tipo",
+      "assignedTo": "Atribuído a",
+      "label": "Etiqueta",
+      "searchPlaceholder": "Pesquisar títulos, descrições e comentários…",
+      "searchTopics": "Pesquisar tópicos",
+      "filters": "Filtros",
+      "dueDate": "Prazo",
+      "any": "Qualquer",
+      "overdue": "Atrasados",
+      "dueWithinWeek": "Vencem em uma semana",
+      "noDueDate": "Sem prazo",
+      "sortBy": "Ordenar por",
+      "created": "Criado",
+      "modifiedSort": "Modificado",
+      "titleSort": "Título",
+      "index": "Índice",
+      "sortDescending": "Ordem decrescente",
+      "sortAscending": "Ordem crescente",
+      "clearFilters": "Limpar filtros"
+    },
+    "bulkEditBar": {
+      "setOneField": "Defina pelo menos um campo para aplicar.",
+      "updatedCount": "{count, plural, one {# tópico atualizado.} other {# tópicos atualizados.}}",
+      "topicsSelected": "{count, plural, one {# tópico selecionado} other {# tópicos selecionados}}",
+      "status": "Status",
+      "priority": "Prioridade",
+      "type": "Tipo",
+      "assignedTo": "Atribuído a",
+      "stage": "Fase",
+      "dueDate": "Prazo",
+      "applyTo": "Aplicar a {count}",
+      "clearSelection": "Limpar seleção"
+    },
+    "annotations": {
+      "title": "Anotar imagem",
+      "hint": "Desenhe sobre a imagem do ponto de vista. As anotações ficam gravadas na imagem, por isso qualquer ferramenta BCF as exibe, e continuam editáveis aqui.",
+      "toolbar": "Ferramentas de anotação",
+      "tools": {
+        "select": "Selecionar e mover",
+        "erase": "Borracha — clique ou arraste sobre uma marca para apagá-la",
+        "arrow": "Seta",
+        "line": "Linha",
+        "rect": "Retângulo",
+        "ellipse": "Elipse",
+        "cloud": "Nuvem de revisão",
+        "pen": "Mão livre",
+        "text": "Texto"
+      },
+      "colour": "Cor {colour}",
+      "strokes": {
+        "0": "Linha fina",
+        "1": "Linha média",
+        "2": "Linha grossa"
+      },
+      "textSizes": {
+        "0": "P",
+        "1": "M",
+        "2": "G"
+      },
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "deleteSelected": "Apagar a seleção",
+      "clear": "Remover todas as anotações",
+      "canvas": "Imagem para anotar",
+      "textInput": "Texto da anotação",
+      "textPlaceholder": "Digite e pressione Enter",
+      "shortcuts": "Clique duas vezes em um texto para editá-lo · Delete apaga a seleção · Ctrl+Z desfaz",
+      "cancel": "Cancelar",
+      "save": "Salvar anotações"
+    }
+  },
+  "signatureBadge": {
+    "checkingSignature": "Verificando a assinatura…",
+    "signatureValid": "{count, plural, one {Assinatura válida — # signatário} other {Todas as assinaturas válidas — # signatários}}",
+    "signatureNotValid": "Assinatura inválida",
+    "signaturesNotValid": "{failed, plural, one {# de {count} assinaturas não é válida} other {# de {count} assinaturas não são válidas}}",
+    "signerValid": "Válida",
+    "signerNotValid": "Inválida",
+    "embeddedChain": "Em ordem de assinatura: cada assinatura cobre também as anteriores.",
+    "reason": "Motivo",
+    "location": "Local"
+  },
+  "themeToggle": {
+    "toggleTheme": "Alternar tema",
+    "light": "Claro",
+    "dark": "Escuro",
+    "system": "Sistema"
+  },
+  "formInputPassword": {
+    "hidePassword": "Ocultar senha",
+    "showPassword": "Mostrar senha"
+  },
+  "idsFailureDescription": {
+    "expected": "esperado {value}",
+    "found": "encontrado {value}",
+    "failedUnspecified": "Falhou em um requisito não especificado."
+  },
+  "idsReport": {
+    "reportTitle": "Relatório IDS — {title}",
+    "eyebrow": "Relatório de validação IDS",
+    "generatedOn": "Gerado em {date}",
+    "schemaMeta": "Esquema {schemas}",
+    "localOnlyNote": "Todos os modelos neste relatório foram validados no navegador. Nenhum arquivo foi enviado.",
+    "summary": "Resumo",
+    "allSatisfied": "Todas as especificações atendidas",
+    "notSatisfied": "{count, plural, one {# especificação não atendida} other {# especificações não atendidas}}",
+    "statSpecifications": "Especificações",
+    "statSpecsPassed": "Especificações aprovadas",
+    "statSpecsFailed": "Especificações reprovadas",
+    "notApplicable": "Não aplicável",
+    "statElementsChecked": "Elementos verificados",
+    "failingElements": "Elementos com falha",
+    "checkRate": "Taxa por verificação",
+    "checkRateDetail": "{passed} de {total} verificações elemento–requisito aprovadas",
+    "elementRate": "Taxa por elemento",
+    "elementRateDetail": "{passed} de {total} elementos aplicáveis atendem a todos os requisitos",
+    "specRate": "Taxa por especificação",
+    "specRateDetail": "{passed} de {total} especificações aplicáveis aprovadas",
+    "noChecks": "Nada foi verificado",
+    "rateExplainer": "As três taxas respondem a perguntas diferentes. Uma verificação é um elemento comparado com um requisito. Um elemento só é aprovado se atender a todos os requisitos da sua especificação, e uma especificação só é aprovada se todos os elementos aplicáveis forem aprovados — um único elemento com falha reprova a especificação inteira. Para uma entrega, a taxa por especificação é a que conta.",
+    "modelCol": "Modelo",
+    "schemaCol": "Esquema",
+    "entitiesCol": "Entidades",
+    "specifications": "Especificações",
+    "show": "Mostrar",
+    "filterAll": "Todas",
+    "filterFailed": "Reprovadas",
+    "filterPassed": "Aprovadas",
+    "filterNotApplicable": "Não aplicáveis",
+    "statusPass": "Aprovado",
+    "statusFail": "Reprovado",
+    "statusNA": "N/A",
+    "specApplicable": "{count, plural, one {# elemento aplicável} other {# elementos aplicáveis}}",
+    "specPassed": "{count, plural, one {# aprovado} other {# aprovados}}",
+    "specFailed": "{count, plural, one {# reprovado} other {# reprovados}}",
+    "elementsPassedRate": "{rate} dos elementos aprovados",
+    "checksPassed": "{passed} de {total} verificações aprovadas ({rate})",
+    "requirements": "Requisitos",
+    "optional": "opcional",
+    "prohibited": "proibido",
+    "byElement": "Por elemento",
+    "classCol": "Classe",
+    "nameCol": "Nome",
+    "globalIdCol": "GlobalId",
+    "idCol": "ID",
+    "reasonCol": "Motivo",
+    "whyFailedCol": "Motivo da falha",
+    "unnamed": "sem nome",
+    "selectHint": "Clique para selecionar",
+    "evaluationFailed": "Não foi possível avaliar a especificação",
+    "countFailed": "O número de elementos exigido pela especificação não foi atingido",
+    "nothingApplied": "Nenhum elemento corresponde a esta especificação.",
+    "allPassed": "Todos os elementos aplicáveis atendem a todos os requisitos.",
+    "andMore": "…e mais {count}. Exporte para BCF para obter o conjunto completo.",
+    "footerGenerator": "Validador IDS DiCE-IFC",
+    "footerModels": "{count, plural, one {# modelo} other {# modelos}}",
+    "footerSpecifications": "{count, plural, one {# especificação} other {# especificações}}",
+    "footerValidated": "validado {start}–{end}"
+  },
+  "about": {
+    "metaDescription": "Licença, créditos de terceiros, atribuições de dados e avisos legais do DiCE-IFC.",
+    "title": "Sobre, créditos e licenças",
+    "intro": "O DiCE-IFC é um conjunto de ferramentas BIM que roda no navegador. Esta página informa em que ele se baseia, de quem são os dados que pode exibir e o que não deve ser entendido como garantia.",
+    "repository": "Código-fonte no GitHub",
+    "operator": {
+      "title": "Responsável",
+      "name": "Operado por {name}.",
+      "contact": "Contato:"
+    },
+    "licence": {
+      "title": "Licença",
+      "body": "O DiCE-IFC é software livre, distribuído sob a licença MIT: você pode usá-lo, copiá-lo, modificá-lo e distribuí-lo, desde que mantenha o aviso de direitos autorais e de licença. Ele não tem nenhuma garantia.",
+      "source": "Código-fonte e licença"
+    },
+    "thirdParty": {
+      "title": "Software de código aberto",
+      "intro": "O DiCE-IFC se baseia no software abaixo e em várias centenas de pacotes menores. Cada um mantém sua própria licença.",
+      "columns": {
+        "component": "Componente",
+        "licence": "Licença",
+        "role": "O que faz aqui"
+      },
+      "fullList": "Textos das licenças de todos os pacotes incluídos nesta aplicação (arquivo de texto)",
+      "mpl": "Os pacotes IFC-Lite (@ifc-lite/*) são licenciados sob a Mozilla Public License 2.0. Eles são usados sem modificações, e seu código-fonte está disponível no repositório do projeto.",
+      "roles": {
+        "ifclite": "Lê e grava IFC, BCF e IDS; constrói a geometria dos modelos",
+        "three": "Renderização 3D",
+        "cesium": "Globo 3D, terreno e 3D Tiles",
+        "proj4": "Transformações de coordenadas",
+        "laz": "Lê nuvens de pontos .laz compactadas",
+        "sqlite": "Lê arquivos GeoPackage",
+        "libxml2": "Valida XML segundo os esquemas da buildingSMART",
+        "next": "Framework da aplicação",
+        "react": "Interface do usuário",
+        "radix": "Componentes de interface acessíveis",
+        "lucide": "Ícones",
+        "geist": "Fontes"
+      }
+    },
+    "data": {
+      "title": "Dados e serviços",
+      "intro": "Alguns recursos podem exibir dados de outros fornecedores. Tudo é opcional e fica desativado até você ativar; o que é enviado a eles está listado na página de privacidade.",
+      "rows": {
+        "osm": {
+          "name": "OpenStreetMap",
+          "text": "© OpenStreetMap contributors. Os dados do mapa estão disponíveis sob a Open Database Licence (ODbL). Exibidos nos edifícios OSM e nas imagens e mapas de base derivados do OpenStreetMap."
+        },
+        "openfreemap": {
+          "name": "OpenFreeMap",
+          "text": "Blocos (tiles) do mapa de base, quando configurado: OpenFreeMap © OpenMapTiles, dados do OpenStreetMap."
+        },
+        "cesium": {
+          "name": "Cesium ion e Cesium World Terrain",
+          "text": "O terreno, os edifícios OSM e o mapa do Google são transmitidos pelo Cesium ion, cujo crédito permanece na tela enquanto são exibidos. Usado de acordo com os termos de serviço do Cesium ion."
+        },
+        "google": {
+          "name": "Google Maps 2D e Photorealistic 3D Tiles",
+          "text": "O mapa rodoviário e as imagens de satélite sob o terreno (por meio do Cesium ion), e o Google Photorealistic 3D quando selecionado. Fornecidos pelo Google e sujeitos aos termos de serviço da Google Maps Platform, incluindo o logotipo, a atribuição e as condições de uso."
+        },
+        "polyhaven": {
+          "name": "Poly Haven e ambientCG",
+          "text": "As texturas dos Materiais realistas do visualizador: um conjunto selecionado da Poly Haven e da ambientCG, ambas publicadas em CC0 (domínio público), preparado e hospedado por esta instalação. Creditadas na vista enquanto são exibidas."
+        },
+        "egm96": {
+          "name": "Geoide EGM96",
+          "text": "Usado para converter entre alturas ortométricas e elipsoidais. Derivado do modelo de domínio público da National Geospatial-Intelligence Agency dos EUA; aproximado (grade de 1°) e inadequado para trabalho topográfico de precisão."
+        },
+        "epsg": {
+          "name": "EPSG Geodetic Parameter Dataset",
+          "text": "Definições de sistemas de referência de coordenadas, © IOGP (epsg.org). Fornecidas sem garantia."
+        },
+        "buildingsmart": {
+          "name": "buildingSMART",
+          "text": "Esquemas IDS e BCF e o buildingSMART Data Dictionary. Cada dicionário tem sua própria licença, indicada no bSDD. IFC, BCF, IDS e bSDD são nomes da buildingSMART International; esta aplicação não é endossada por ela nem associada a ela."
+        },
+        "ogc": {
+          "name": "WFS / WMS",
+          "text": "Serviços OGC escolhidos pelo usuário. A atribuição fornecida pela camada é exibida no visualizador e preservada nos projetos salvos. Os dados estão sujeitos às condições do fornecedor."
+        }
+      }
+    },
+    "disclaimers": {
+      "title": "Avisos legais",
+      "items": [
+        {
+          "title": "Sem garantia",
+          "text": "Este software é fornecido “no estado em que se encontra”, sem garantia de qualquer tipo, conforme estabelece a licença MIT. Seus responsáveis não respondem por qualquer perda decorrente do seu uso."
+        },
+        {
+          "title": "Os resultados são um auxílio, não uma certificação",
+          "text": "A detecção de conflitos, a validação IDS, as verificações de georreferenciamento e as consultas de quantidades dependem dos modelos fornecidos e das configurações escolhidas. Verifique os resultados antes de se basear neles para decisões de projeto, contratuais ou de segurança."
+        },
+        {
+          "title": "Precisão do georreferenciamento",
+          "text": "As transformações de coordenadas usam o proj4 e as definições EPSG creditadas acima. Não são oferecidos sistemas que exijam uma grade de transformação de datum, e as alturas usam uma grade de geoide pouco detalhada. Não use para trabalho topográfico de precisão nem para delimitação legal de propriedade."
+        },
+        {
+          "title": "Assinaturas digitais",
+          "text": "Um resultado válido significa que o conteúdo é exatamente o que foi assinado e que o signatário detinha a chave privada do certificado incluído no contêiner. Não demonstra que o certificado é confiável, estava válido quando foi usado ou não foi revogado, e estas assinaturas não têm carimbo de tempo confiável. O efeito legal de uma assinatura depende da lei aplicável e do formato exigido; procure orientação jurídica quando for importante. Para assinar, você precisa do seu próprio Cartão de Cidadão, do respectivo PIN de Assinatura e do middleware da Autenticação.gov, que esta aplicação não inclui. Ela nunca vê o seu PIN."
+        },
+        {
+          "title": "O companion de assinatura",
+          "text": "Um pequeno programa que você instala no seu próprio computador. Ele ainda não tem assinatura de código, por isso o macOS e o Windows exibem um aviso antes de executá-lo; a página de configuração explica por quê."
+        },
+        {
+          "title": "Sem associação nem endosso",
+          "text": "Cartão de Cidadão e Autenticação.gov pertencem ao Estado Português e à AMA; buildingSMART, IFC, BCF e IDS à buildingSMART International; Google, Cesium e OpenStreetMap aos seus titulares. Eles são mencionados para indicar com o que esta aplicação funciona, e nenhum deles a endossa. Os logotipos do ISISE e da Universidade do Minho pertencem a essas instituições."
+        }
+      ]
+    },
+    "accessibility": {
+      "title": "Acessibilidade",
+      "text": "A interface é construída com componentes acessíveis e os controles têm rótulos de texto, mas não foi auditada formalmente segundo as WCAG. A vista 3D exige um dispositivo apontador; a árvore do modelo e as listas oferecem um caminho pelo teclado para selecionar e inspecionar elementos.",
+      "contact": "Se algo não estiver acessível para você, avise-nos:"
+    },
+    "trust": {
+      "title": "O que a verificação de uma assinatura abrange",
+      "text": "Em todos os lugares desta aplicação onde uma assinatura é verificada — ao abrir um modelo ou um conjunto de tópicos, e na página Verificar — o resultado significa a mesma coisa, e esta página é o único lugar que diz o que é.",
+      "notice": "A verificação é de integridade: o conteúdo não foi alterado desde que foi assinado (em uma assinatura incorporada a um arquivo IFC, depois de removidos os caracteres de controle; os espaços contam), e o signatário detinha a chave do certificado que a acompanha. Não verifica se o certificado é confiável, qualificado, dentro da validade ou não revogado. O horário da assinatura é o que o computador do signatário declarou e não é um carimbo de tempo confiável; quando uma assinatura traz um carimbo de tempo, verifica-se apenas que ele cobre esta assinatura, não que seu emissor seja um serviço de carimbo de tempo confiável ou qualificado. Um resultado válido não comprova a validade jurídica nem uma assinatura eletrônica qualificada."
+    }
+  },
+  "trustNotice": {
+    "summary": "O que esta verificação estabelece e o que não estabelece"
+  },
+  "humanCheck": {
+    "metaTitle": "Verificação de segurança",
+    "title": "Verificando se você é uma pessoa",
+    "intro": "Este site é protegido contra acessos automatizados. A verificação abaixo costuma ser concluída sozinha em poucos segundos; depois você segue diretamente para a página que pediu.",
+    "loading": "Carregando a verificação…",
+    "verifying": "Confirmando…",
+    "passed": "Concluído. Abrindo o site…",
+    "failed": "A verificação não foi aceita. Tente novamente.",
+    "unavailable": "Não foi possível concluir a verificação. Confirme que challenges.cloudflare.com não está bloqueado por uma extensão ou filtro de rede e tente novamente.",
+    "retry": "Tentar novamente",
+    "noscript": "Esta verificação precisa de JavaScript, assim como o resto do site.",
+    "privacy": "A verificação é feita pelo Cloudflare Turnstile, que analisa seu navegador para distinguir pessoas de bots. Nenhum dos seus arquivos, modelos ou tópicos está envolvido.",
+    "privacyLink": "O que é enviado"
+  },
+  "validationExport": {
+    "projectName": "Validação IFC — {model}",
+    "label": "Validação IFC",
+    "topicTitle": "{rule} ({count, plural, one {# ocorrência} other {# ocorrências}})",
+    "comment": "Criado a partir da validação IFC ({stage}) em {date}, com as regras de validação da buildingSMART, neste dispositivo.",
+    "commentCustom": "Gerado pela validação IFC ({stage}) em {date}, com as regras próprias do DiCE-IFC, neste dispositivo.",
+    "stage": "Etapa",
+    "rule": "Regra",
+    "noInstance": "O arquivo",
+    "expected": "esperado:",
+    "observed": "observado:",
+    "andMore": "…e mais {count}.",
+    "stages": {
+      "header_syntax": "Sintaxe do cabeçalho",
+      "header": "Cabeçalho",
+      "syntax": "Sintaxe",
+      "prerequisites": "Pré-requisitos",
+      "schema": "Esquema",
+      "normative_ia": "Regras normativas — acordos de implementação",
+      "normative_ip": "Regras normativas — proposições informais",
+      "industry_practices": "Práticas do setor",
+      "dice_rules": "Regras DiCE"
+    }
+  },
+  "validationReport": {
+    "eyebrow": "RELATÓRIO DE VALIDAÇÃO IFC",
+    "validated": "Validado",
+    "duration": "Duração",
+    "seconds": "{seconds} s",
+    "where": "Onde",
+    "whereValue": "No navegador, com o código do serviço de validação da buildingSMART; o arquivo não foi enviado.",
+    "rules": "Regras",
+    "engine": "Motor",
+    "serviceRuns": "o serviço usa {version}",
+    "stagesTitle": "Etapas",
+    "stage": "Etapa",
+    "status": "Status",
+    "findings": "Ocorrências",
+    "statuses": {
+      "valid": "Válido",
+      "warning": "Avisos",
+      "invalid": "Inválido",
+      "skipped": "Não executado",
+      "failed": "Não foi possível executar"
+    },
+    "noFindings": "Sem erros nem avisos.",
+    "skipped": "Não executado: {stage} falhou.",
+    "failed": "Esta etapa não pôde ser executada: {reason}",
+    "crashed": "{rule} não pôde ser avaliada (um erro na regra, não no modelo): {error}",
+    "error": "Erro",
+    "warning": "Aviso",
+    "occurrences": "{count, plural, one {# ocorrência} other {# ocorrências}}",
+    "instance": "Instância",
+    "entity": "Entidade",
+    "expected": "Esperado",
+    "observed": "Observado",
+    "andMore": "…e mais {count}, não listadas.",
+    "page": "Página {page} de {total}",
+    "stages": {
+      "header_syntax": "Sintaxe do cabeçalho",
+      "header": "Cabeçalho",
+      "syntax": "Sintaxe",
+      "prerequisites": "Pré-requisitos",
+      "schema": "Esquema",
+      "normative_ia": "Regras normativas — acordos de implementação",
+      "normative_ip": "Regras normativas — proposições informais",
+      "industry_practices": "Práticas do setor",
+      "dice_rules": "Regras DiCE"
+    }
+  },
+  "validationExplain": {
+    "header": {
+      "fields": {
+        "originating_system": "Sistema de origem (FILE_NAME)",
+        "company_name": "Empresa no sistema de origem",
+        "application_name": "Aplicação no sistema de origem",
+        "version": "Versão no sistema de origem",
+        "time_stamp": "Data e hora (FILE_NAME)",
+        "description": "Definição de vista do modelo (FILE_DESCRIPTION)",
+        "comments": "Comentários (FILE_DESCRIPTION)",
+        "other": "Cabeçalho: {field}"
+      },
+      "why": {
+        "originating_system": "O sistema de origem em FILE_NAME precisa indicar a empresa, a aplicação e sua versão, nesta ordem, separadas por “ - ” (espaço, hífen, espaço): “Empresa - Aplicação - Versão”, por exemplo “Autodesk - Revit - 2024.2”. O serviço lê dele a empresa, a aplicação e a versão, por isso, quando não consegue dividi-lo em três, esses campos também são apontados. Ele é gravado pelo exportador IFC da ferramenta de autoria: altere-o nas configurações do exportador ou informe o problema ao fornecedor.",
+        "company_name": "A empresa é a primeira parte do sistema de origem (“Empresa - Aplicação - Versão”). Não pode estar vazia, conter “-” nem começar ou terminar com um espaço.",
+        "application_name": "A aplicação é a segunda parte do sistema de origem (“Empresa - Aplicação - Versão”). Não pode estar vazia, conter “-” nem começar ou terminar com um espaço.",
+        "version": "A versão é a terceira parte do sistema de origem (“Empresa - Aplicação - Versão”). Precisa ser um número de versão no formato usado pelos pacotes Python (PEP 440: 2024, 24.2, 24.2.0.49…), sem espaços ao redor.",
+        "time_stamp": "A data e hora em FILE_NAME precisa estar em ISO 8601, por exemplo “2024-05-17T14:30:00”.",
+        "description": "FILE_DESCRIPTION precisa indicar a definição de vista do modelo para a qual o arquivo foi exportado, como “ViewDefinition [nome]”. Permitidas para {schema}: {allowed}. Uma vista complementar (add-on) precisa vir acompanhada de uma vista de coordenação.",
+        "comments": "Os comentários em FILE_DESCRIPTION são limitados a 256 caracteres.",
+        "other": "O campo {field} do cabeçalho não é válido conforme o cabeçalho IFC exige."
+      },
+      "found": "No arquivo: “{value}”",
+      "parts": "No arquivo: “{value}” — {count, plural, one {uma parte} other {# partes}} separadas por “ - ”, quando são necessárias três.",
+      "derived": "Vazio, porque não foi possível lê-lo do sistema de origem “{source}”.",
+      "empty": "Vazio no arquivo.",
+      "description": {
+        "empty": "FILE_DESCRIPTION está vazio: não indica nenhuma definição de vista.",
+        "unreadable": "O arquivo indica sua vista, mas não foi possível ler nenhuma: cada entrada de FILE_DESCRIPTION precisa ser “Palavra-chave [valor]”, e {entries} não é. Uma entrada assim impede o IfcOpenShell de ler todas as outras. Remova-a ou escreva-a como “Comment [ … ]”.",
+        "noView": "FILE_DESCRIPTION não tem nenhuma entrada “ViewDefinition [ … ]”.",
+        "notAllowed": "O arquivo indica {views}, que não é uma vista permitida para {schema}.",
+        "addOn": "O arquivo indica uma vista complementar ({views}) sem uma vista de coordenação.",
+        "type": "A verificação de cabeçalho do IfcOpenShell encontrou o valor de FILE_DESCRIPTION com o tipo errado: precisa ser uma lista de strings com no máximo 256 caracteres."
+      }
+    },
+    "schema": {
+      "titleNotOptional": "Falta {attribute}",
+      "titleRule": "Regra {rule} não cumprida",
+      "notOptional": "{attribute} é um atributo obrigatório de {entity}, mas o arquivo o deixa sem preencher ($). Preencha-o na ferramenta de autoria ou informe o problema ao fornecedor do exportador.",
+      "whereRule": "Cada {entity} precisa cumprir sua regra {rule}, conforme definida pelo esquema IFC. A documentação da entidade explica o que a regra exige.",
+      "globalRule": "O modelo precisa cumprir a regra global {rule} do esquema.",
+      "violatedBy": "Por quê: {detail}"
+    },
+    "docs": {
+      "header": "Como escrever o cabeçalho IFC (buildingSMART)",
+      "schema": "A entidade na documentação IFC",
+      "rule": "A documentação da regra",
+      "customRule": "A regra no DiCE-IFC-Rules (GitHub)"
+    },
+    "technical": "Detalhes técnicos"
+  },
+  "signatureDetails": {
+    "title": "Detalhes da assinatura (opcional)",
+    "hint": "Ficam dentro da assinatura: quem a verificar os vê, e alterá-los depois a invalida. São uma declaração sua; ninguém os confirma.",
+    "reason": "Motivo",
+    "reasonPlaceholder": "ex.: Projeto estrutural aprovado",
+    "location": "Local",
+    "locationPlaceholder": "ex.: Lisboa",
+    "professional": "Incluir atributos profissionais (SCAP)",
+    "professionalUnavailable": "Ainda não disponível. O SCAP da ARTE só certifica atributos profissionais para aplicações que registrou, e esta não está registrada."
+  },
+  "infoTip": {
+    "label": "Mais informações"
+  }
+}

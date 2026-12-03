@@ -17,8 +17,8 @@
 
 import { z } from "zod";
 
-/** The label shown for each interface language, in bSDD's codes: Portuguese is Portugal's. */
-const LANGUAGES: Record<string, string[]> = { pt: ["pt-PT"], en: ["en"] };
+/** The label shown for each interface language, in bSDD's codes: `pt` is Portugal's. */
+const LANGUAGES: Record<string, string[]> = { pt: ["pt-PT"], "pt-BR": ["pt-BR"], en: ["en"], es: ["es-ES"] };
 
 export const propertyNamesUrl = (language: string) => `/api/bsdd/property-names?language=${encodeURIComponent(language)}`;
 

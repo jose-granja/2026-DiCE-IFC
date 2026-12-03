@@ -1,7 +1,7 @@
 /**
  * IFC property names in one language, live from bSDD (ADR 017).
  *
- * `GET /api/bsdd/property-names?language=pt-PT` (or `en`). The browser cannot
+ * `GET /api/bsdd/property-names?language=pt-PT` (or `pt-BR`, `en`, `es-ES`). The browser cannot
  * ask bSDD itself (no CORS headers, see `../route.ts`), so this server reads
  * the IFC dictionary's listings and answers with only the names that differ
  * from the IFC code. It sends

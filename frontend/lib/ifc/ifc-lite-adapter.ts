@@ -45,6 +45,13 @@ import { GeometryProcessor } from "@ifc-lite/geometry";
 import type { AABB as IfcLiteAabb, Vec3 as IfcLiteVec3 } from "@ifc-lite/geometry";
 import { MutablePropertyView, StoreEditor } from "@ifc-lite/mutations";
 import { StepExporter } from "@ifc-lite/export";
+import {
+  buildComponentFingerprints,
+  buildDataFingerprint,
+  diffModels,
+  type DataFingerprintInput,
+  type EntityFingerprint,
+} from "@ifc-lite/diff";
 import { checkFacet, matchConstraint, formatConstraint, createTranslationService, validateIDS, type IDSConstraint, type IDSDocument } from "@ifc-lite/ids";
 import { createDataAccessor, narrowSchemaVersion, resolveEntityMeasureScales } from "@ifc-lite/ids/bridge";
 
@@ -62,6 +69,13 @@ import {
   type GeoreferenceView,
   type IfcEngineAdapter,
   type IfcSchemaVersion,
+  type ComparisonEntry,
+  type ComparisonFingerprint,
+  type ComparisonOptions,
+  type ComparisonState,
+  type ContentMatchKind,
+  type ModelComparison,
+  type ModelFingerprints,
   type LoadModelInput,
   type LoadModelOptions,
   type ModelGeometry,
@@ -2065,7 +2079,215 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
       warnings,
     };
   },
+
+  async getComparisonFingerprints(modelId: ModelId): Promise<ModelFingerprints> {
+    const { store } = must(modelId);
+
+    // A second mesh pass with hashing on, rather than hashing on every load:
+    // comparing is occasional, and the pass costs about what loading did.
+    // The meshes themselves are dropped; only each element's hash and world
+    // box are kept, which is also why this never touches the renderer.
+    const processor = new GeometryProcessor();
+    processor.enableGeometryHashes();
+    await processor.init();
+    const result = await store.source.withMaterializedAsync((bytes) => processor.process(bytes));
+    const geometry = new Map<number, { hash: string; aabb?: Aabb }>();
+    for (const mesh of result.meshes) {
+      // Class 2 is an instanced type template; its occurrences come as class 0.
+      if ((mesh.geometryClass ?? 0) === 2 || mesh.geometryHash === undefined) continue;
+      if (geometry.has(mesh.expressId)) continue; // every submesh carries the element's own
+      geometry.set(mesh.expressId, {
+        // A string, not the engine's bigint: the same representation on both
+        // sides is all the diff asks, and a string clones anywhere.
+        hash: mesh.geometryHash.toString(),
+        aabb: mesh.geometryAabb
+          ? { min: [...mesh.geometryAabb.min] as Vec3, max: [...mesh.geometryAabb.max] as Vec3 }
+          : undefined,
+      });
+    }
+
+    let ids = [...placedProducts(store)];
+    if (ids.length === 0) ids = [...geometry.keys()]; // no spatial structure: what is drawn
+    const containers = containerPaths(store);
+
+    const elements: ComparisonFingerprint[] = [];
+    for (const expressId of ids.sort((a, b) => a - b)) {
+      const entity = store.getEntity(expressId);
+      if (!entity) continue;
+      const key = extractEntityAttributesOnDemand(store, expressId).globalId;
+      if (!key) continue; // nothing to pair it by across revisions
+      const ifcType = normalizeIfcTypeName(entity.type);
+      const input = dataFingerprintInput(store, expressId, ifcType);
+      const shape = geometry.get(expressId);
+      elements.push({
+        key,
+        expressId,
+        ifcType,
+        name: input.name ?? "",
+        dataHash: buildDataFingerprint(input),
+        components: buildComponentFingerprints(input),
+        geometryHash: shape?.hash,
+        aabb: shape?.aabb,
+        container: containers.get(expressId) || undefined,
+      });
+    }
+    return { modelId, elements };
+  },
+
+  async compareModels(
+    base: ModelFingerprints,
+    head: ModelFingerprints,
+    options: ComparisonOptions,
+  ): Promise<ModelComparison> {
+    const names = new Map<Fingerprint, string>();
+    const convert = (elements: ComparisonFingerprint[]) =>
+      elements.map((element) => {
+        const fingerprint = toEngineFingerprint(element);
+        names.set(fingerprint, element.name);
+        return fingerprint;
+      });
+    const diff = diffModels(convert(base.elements), convert(head.elements), {
+      scope: options.scope,
+      matchUnpairedByContent: options.matchByContent,
+      excludeTypes: options.excludeTypes,
+    });
+    return toComparison(diff, options, names);
+  },
 };
+
+// ---------------------------------------------------------------------------
+// Model comparison (@ifc-lite/diff)
+// ---------------------------------------------------------------------------
+
+/**
+ * Names from the project down to each contained element's storey or space,
+ * joined by "/". Names, not GlobalIds: a from-scratch re-export re-GUIDs the
+ * storeys too, and that is not the element moving.
+ */
+function containerPaths(store: IfcDataStore): Map<number, string> {
+  const paths = new Map<number, string>();
+  const hierarchy = store.spatialHierarchy;
+  if (!hierarchy) return paths;
+  const walk = (node: SpatialNodeView, parent: string) => {
+    const path = parent ? `${parent}/${node.name}` : node.name;
+    for (const id of node.elementIds) paths.set(id, path);
+    if (node.type === "IfcSpace" && !paths.has(node.expressId)) paths.set(node.expressId, parent);
+    for (const child of node.children) walk(child, path);
+  };
+  walk(toSpatialNodeView(hierarchy.project), "");
+  return paths;
+}
+
+/** What the data hash covers, read from the store as the diff engine expects it. */
+function dataFingerprintInput(store: IfcDataStore, expressId: number, ifcType: string): DataFingerprintInput {
+  const attributes = extractEntityAttributesOnDemand(store, expressId);
+  const own = extractAllEntityAttributes(store, expressId);
+  const predefined = own.find((attribute) => attribute.name === "PredefinedType")?.value;
+  const typeObject = typeObjectFor(store, expressId);
+  const typeName = typeObject?.attributes.find((attribute) => attribute.name === "Name")?.value;
+  return {
+    ifcType,
+    name: attributes.name,
+    description: attributes.description,
+    objectType: attributes.objectType,
+    predefinedType: predefined === undefined || predefined === "" ? undefined : String(predefined),
+    propertySets: extractPropertiesOnDemand(store, expressId).map((set) => ({
+      name: set.name,
+      properties: set.properties.map((property) => ({ name: property.name, value: property.value ?? null })),
+    })),
+    quantitySets: extractQuantitiesOnDemand(store, expressId).map((set) => ({
+      name: set.name,
+      quantities: set.quantities.map((quantity) => ({ name: quantity.name, value: quantity.value ?? null })),
+    })),
+    // By name and class, never GlobalId: a type object is re-GUIDed by a fresh
+    // export too, and that would mark every typed element changed.
+    typeAssignments: typeObject
+      ? [{ name: typeName === undefined ? undefined : String(typeName), type: typeObject.type }]
+      : [],
+  };
+}
+
+type Fingerprint = EntityFingerprint<number>;
+
+function toEngineFingerprint(element: ComparisonFingerprint): Fingerprint {
+  return {
+    key: element.key,
+    ifcType: element.ifcType,
+    dataHash: element.dataHash,
+    components: element.components,
+    geometryHash: element.geometryHash,
+    aabb: element.aabb,
+    container: element.container,
+    ref: element.expressId,
+  };
+}
+
+/** The pairs content matching committed to, one-to-one. Anything else is the engine abstaining. */
+const COMMITTED_MATCHES = new Set<string>(["renamed", "moved", "reshaped", "respecified"]);
+
+/**
+ * The engine's answer in the adapter's words.
+ *
+ * Content matching *retires* what it pairs — those elements leave `entries`
+ * and `counts` and appear only under `contentMatches` — so a committed 1:1
+ * pair is put back here as one entry (a re-GUIDed element that is otherwise
+ * identical is `unchanged`), and anything it could not decide goes back as
+ * the added and deleted elements it was.
+ */
+function toComparison(
+  diff: ReturnType<typeof diffModels<number>>,
+  options: ComparisonOptions,
+  names: Map<Fingerprint, string>,
+): ModelComparison {
+  const nameOf = (fingerprint: Fingerprint | undefined) => (fingerprint ? names.get(fingerprint) ?? "" : "");
+  const entries: ComparisonEntry[] = diff.entries.map((entry) => {
+    const either = entry.head ?? entry.base!;
+    return {
+      key: entry.key,
+      state: entry.state,
+      changeKinds: entry.changeKinds,
+      changedComponents: entry.changedComponents ?? [],
+      ifcType: either.ifcType,
+      name: nameOf(entry.head) || nameOf(entry.base),
+      baseExpressId: entry.base?.ref,
+      headExpressId: entry.head?.ref,
+    };
+  });
+
+  let ambiguousGroups = 0;
+  for (const match of diff.contentMatches ?? []) {
+    if (COMMITTED_MATCHES.has(match.kind) && match.base.length === 1 && match.head.length === 1) {
+      const [base] = match.base;
+      const [head] = match.head;
+      const kind = match.kind as ContentMatchKind;
+      const changeKinds: ComparisonEntry["changeKinds"] =
+        kind === "respecified" ? ["data"] : kind === "renamed" ? [] : ["geometry"];
+      entries.push({
+        key: head.key,
+        state: changeKinds.length === 0 ? "unchanged" : "modified",
+        changeKinds,
+        changedComponents: match.changedComponents ?? [],
+        ifcType: head.ifcType,
+        name: nameOf(head) || nameOf(base),
+        baseExpressId: base.ref,
+        headExpressId: head.ref,
+        contentMatch: kind,
+      });
+      continue;
+    }
+    ambiguousGroups += 1;
+    for (const base of match.base) {
+      entries.push({ key: base.key, state: "deleted", changeKinds: [], changedComponents: [], ifcType: base.ifcType, name: nameOf(base), baseExpressId: base.ref });
+    }
+    for (const head of match.head) {
+      entries.push({ key: head.key, state: "added", changeKinds: [], changedComponents: [], ifcType: head.ifcType, name: nameOf(head), headExpressId: head.ref });
+    }
+  }
+
+  const counts: Record<ComparisonState, number> = { added: 0, deleted: 0, modified: 0, unchanged: 0 };
+  for (const entry of entries) counts[entry.state] += 1;
+  return { options, counts, entries, excludedTypes: diff.excludedTypes, ambiguousGroups };
+}
 
 /** Drops every loaded model. Used by tests and by "close all" in the viewer. */
 export function resetIfcLiteAdapter(): void {

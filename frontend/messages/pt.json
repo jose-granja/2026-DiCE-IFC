@@ -248,7 +248,9 @@
       "lens": "Vista",
       "lensActive": "Há uma vista ativa",
       "validation": "Validação",
-      "envelope": "Envolvente"
+      "envelope": "Envolvente",
+      "compare": "Comparar",
+      "compareActive": "Está a decorrer uma comparação de modelos"
     },
     "clash": {
       "title": "Detetor de conflitos",
@@ -1799,7 +1801,8 @@
       "clash": "Detetor de conflitos",
       "bcf": "Tópicos BCF",
       "validation": "Validação IFC",
-      "envelope": "Envolvente do edifício"
+      "envelope": "Envolvente do edifício",
+      "compare": "Comparação de modelos"
     },
     "realistic": {
       "credit": "Texturas:"
@@ -1932,6 +1935,78 @@
       "georefNone": "O modelo não está georreferenciado: os dois ficheiros ficam só nas suas coordenadas. Georreferencie-o primeiro no separador Geo para o exportar no mapa.",
       "exportCityJson": "Exportar CityJSON",
       "exportCityGml": "Exportar CityGML"
+    },
+    "comparePanel": {
+      "setup": "Modelos a comparar",
+      "base": "A — revisão anterior (base)",
+      "head": "B — revisão nova",
+      "swap": "Trocar A e B",
+      "scope": "O que conta como alteração",
+      "scopes": {
+        "both": "Dados e geometria",
+        "data": "Só dados (atributos, propriedades, quantidades, tipo)",
+        "geometry": "Só geometria (forma e posição)"
+      },
+      "matchByContent": "Emparelhar elementos reexportados pelo conteúdo",
+      "matchByContentHint": "Emparelha elementos cujo GlobalId mudou mas o conteúdo não, em vez de os dar como eliminados e novamente adicionados.",
+      "ignoreOpenings": "Ignorar aberturas",
+      "ignoreOpeningsHint": "Uma abertura acompanha a sua porta ou janela, por isso contaria duas vezes a mesma alteração.",
+      "compare": "Comparar modelos",
+      "compareAgain": "Comparar de novo",
+      "status": {
+        "fingerprinting": "A ler os dois modelos…",
+        "comparing": "A comparar…",
+        "idle": "",
+        "done": "",
+        "failed": ""
+      },
+      "sameModel": "Escolha dois modelos diferentes.",
+      "failed": "A comparação falhou: {error}",
+      "modelNotLoaded": "um dos modelos já não está carregado",
+      "localOnly": "Os dois modelos são lidos neste navegador; nada é enviado.",
+      "needTwoModels": "Carregue duas revisões de um modelo — a anterior e a nova — para ver o que foi adicionado, eliminado e modificado entre elas.",
+      "clear": "Terminar a comparação",
+      "results": "Resultados da comparação",
+      "showStates": "Mostrar ou ocultar cada tipo de alteração",
+      "showState": "Mostrar estes na vista 3D",
+      "hideState": "Ocultar estes na vista 3D",
+      "states": {
+        "added": "Adicionados",
+        "modified": "Modificados",
+        "deleted": "Eliminados",
+        "unchanged": "Sem alterações"
+      },
+      "kinds": {
+        "data": "Dados",
+        "geometry": "Geometria",
+        "container": "Localização na estrutura"
+      },
+      "excluded": "Excluídos: {types}",
+      "ambiguous": "{count, plural, one {# grupo de elementos semelhantes não pôde ser emparelhado pelo conteúdo e é mostrado como eliminado e adicionado} other {# grupos de elementos semelhantes não puderam ser emparelhados pelo conteúdo e são mostrados como eliminados e adicionados}}",
+      "identical": "Sem diferenças: todos os elementos são iguais nos dois modelos.",
+      "search": "Pesquisar por nome, classe ou GlobalId",
+      "noMatches": "Nenhum resultado.",
+      "detail": "O que mudou",
+      "onlyInHead": "Só em B: este elemento é novo.",
+      "onlyInBase": "Só em A: este elemento foi removido.",
+      "geometryChanged": "A forma ou a posição mudou.",
+      "containerChanged": "Está noutro piso ou espaço.",
+      "readingValues": "A ler as duas versões…",
+      "noValueChanges": "Nenhum valor de atributo ou propriedade difere; a alteração está na organização dos dados (por exemplo, uma propriedade passou para outro conjunto).",
+      "detailFailed": "Não foi possível ler este elemento nos dois modelos.",
+      "absent": "ausente",
+      "empty": "vazio",
+      "columns": {
+        "name": "Nome",
+        "before": "A",
+        "after": "B"
+      },
+      "contentMatch": {
+        "renamed": "Emparelhado pelo conteúdo: só o GlobalId mudou.",
+        "moved": "Emparelhado pelo conteúdo: o mesmo elemento, deslocado.",
+        "reshaped": "Emparelhado pelo conteúdo: o mesmo elemento, com outra forma.",
+        "respecified": "Emparelhado pelo conteúdo: mesma forma e posição, dados diferentes."
+      }
     }
   },
   "idsCreate": {

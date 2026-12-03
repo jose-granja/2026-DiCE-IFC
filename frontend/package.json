@@ -35,6 +35,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@ifc-lite/bcf": "^5.1.0",
     "@ifc-lite/data": "^6.3.0",
+    "@ifc-lite/diff": "0.11.0",
     "@ifc-lite/encoding": "^2.4.0",
     "@ifc-lite/export": "^4.12.0",
     "@ifc-lite/geometry": "^7.9.0",

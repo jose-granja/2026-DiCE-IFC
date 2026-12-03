@@ -20,7 +20,7 @@ export const BSDD_API = "https://api.bsdd.buildingsmart.org";
 export const IFC_DICTIONARY = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3";
 
 /** The languages a table is built for: the interface's. */
-export const PROPERTY_NAME_LANGUAGES = new Set(["pt-PT", "en"]);
+export const PROPERTY_NAME_LANGUAGES = new Set(["pt-PT", "pt-BR", "en", "es-ES"]);
 
 /** bSDD's own language: its listing without a `languageCode`. */
 const ENGLISH = "en";

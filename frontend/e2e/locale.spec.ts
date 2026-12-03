@@ -31,7 +31,7 @@ async function choose(page: import("@playwright/test").Page, label: string) {
 
 test("switching to Portuguese changes what is on screen", async ({ page }) => {
   await page.goto("/");
-  await choose(page, "Português");
+  await choose(page, "Português (Portugal)");
 
   await expect(
     page.getByRole("heading", { name: "Uma ferramenta BIM que nunca envia os seus modelos" }),
@@ -44,7 +44,7 @@ test("switching to Portuguese changes what is on screen", async ({ page }) => {
 
 test("switching back to English changes it back", async ({ page }) => {
   await page.goto("/");
-  await choose(page, "Português");
+  await choose(page, "Português (Portugal)");
   await expect(nav(page).getByRole("link", { name: "Visualizador" })).toBeVisible();
 
   await choose(page, "English");
@@ -54,9 +54,27 @@ test("switching back to English changes it back", async ({ page }) => {
   await expect(nav(page).getByRole("link", { name: "Viewer" })).toBeVisible();
 });
 
+test("Spanish and Brazilian Portuguese change what is on screen", async ({ page }) => {
+  await page.goto("/");
+  await choose(page, "Español");
+  await expect(
+    page.getByRole("heading", { name: "Un conjunto de herramientas BIM que nunca sube tus modelos" }),
+  ).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Visor" })).toBeVisible();
+
+  // Not Portugal's text under another label: "seus modelos", not "os seus modelos".
+  await choose(page, "Português (Brasil)");
+  await expect(
+    page.getByRole("heading", { name: "Uma ferramenta BIM que nunca envia seus modelos", exact: true }),
+  ).toBeVisible();
+  await expect(nav(page).getByRole("link", { name: "Visualizador" })).toBeVisible();
+  const cookie = (await page.context().cookies()).find((c) => c.name === "dice-locale");
+  expect(cookie?.value).toBe("pt-BR");
+});
+
 test("the choice survives a reload and applies to other pages", async ({ page }) => {
   await page.goto("/");
-  await choose(page, "Português");
+  await choose(page, "Português (Portugal)");
   // Wait for the switch to land before reloading: the choice is a Server Action
   // followed by a refresh, and reloading into the middle of it would test the
   // race rather than the persistence.
@@ -83,16 +101,16 @@ test("the document language matches what is rendered", async ({ page }) => {
   // toggle did nothing — but it has to agree with the text for screen readers
   // and hyphenation.
   await page.goto("/");
-  await choose(page, "Português");
+  await choose(page, "Português (Portugal)");
 
   await expect(page.locator("html")).toHaveAttribute("lang", "pt");
   await expect(nav(page).getByRole("link", { name: "Visualizador" })).toBeVisible();
 });
 
-test("every key used by the shell exists in both catalogues", async ({ page }) => {
+test("every key used by the shell exists in every catalogue", async ({ page }) => {
   // A missing key renders as the key path itself, which looks like a bug the
   // user cannot explain. next-intl's fallback returns "namespace.key".
-  for (const locale of ["pt", "en"]) {
+  for (const locale of ["pt", "pt-BR", "en", "es"]) {
     await page.context().addCookies([
       { name: "dice-locale", value: locale, url: "http://127.0.0.1:3000" },
     ]);
