@@ -24,6 +24,7 @@ const PANELS = [
   "georef",
   "gis",
   "clash",
+  "compare",
   "bcf",
 ];
 
@@ -37,6 +38,7 @@ import { useFacetSelectionStore } from "@/lib/viewer/facet-selection-store";
 import { FACET_DIMENSIONS } from "@/lib/viewer/facets";
 import { useGlobeStore } from "@/lib/viewer/globe-store";
 import { useLensStore } from "@/lib/lens/store";
+import { useCompareStore } from "@/lib/compare/store";
 
 import {
   ResizeHandle,
@@ -55,6 +57,8 @@ import IfcValidationPanel from "./_components/IfcValidationPanel";
 import GeorefPanels from "./_components/GeorefPanels";
 import BcfPanel from "./_components/BcfPanel";
 import ClashPanel from "./_components/ClashPanel";
+import ComparePanel from "./_components/ComparePanel";
+import CompareSync from "./_components/CompareSync";
 import ModelDropZone, { AddModelsButton } from "./_components/ModelDropZone";
 import PointCloudList from "./_components/PointCloudList";
 import WorkspaceActions from "./_components/WorkspaceActions";
@@ -171,6 +175,7 @@ export default function ViewerPage() {
 
   const globeOn = useGlobeStore((s) => s.on);
   const lensOn = useLensStore((s) => s.activeId !== null || s.draft !== null);
+  const compareOn = useCompareStore((s) => s.result !== null);
   const filterCount = useFacetSelectionStore((s) =>
     FACET_DIMENSIONS.reduce(
       (count, dimension) => count + s.selection[dimension].size,
@@ -379,6 +384,15 @@ export default function ViewerPage() {
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
+                    <TabsTrigger value="compare" data-state={tab === "compare" ? "active" : "inactive"} className="relative text-xs" aria-label={t("tabs.compare")} title={compareOn ? t("tabs.compareActive") : undefined}>
+                      <ToolTabIcon tab="compare" />
+                      {compareOn && <ActiveDot />}
+                    </TabsTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("tabs.compare")}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
                     <TabsTrigger value="bcf" data-state={tab === "bcf" ? "active" : "inactive"} className="text-xs" aria-label={t("tabs.bcf")}>
                       <ToolTabIcon tab="bcf" />
                     </TabsTrigger>
@@ -462,6 +476,12 @@ export default function ViewerPage() {
                 <ClashPanel />
               </TabsContent>
               <TabsContent
+                value="compare"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              >
+                <ComparePanel />
+              </TabsContent>
+              <TabsContent
                 value="bcf"
                 className="flex min-h-0 flex-1 flex-col overflow-hidden"
               >
@@ -478,6 +498,7 @@ export default function ViewerPage() {
             <ViewerCanvas />
             <FacetFilterSync />
             <LensSync />
+            <CompareSync />
           </div>
 
           <div className="hidden lg:flex">

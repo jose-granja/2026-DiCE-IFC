@@ -146,7 +146,8 @@ export const GOOGLE_LOGO_URL = `${CESIUM_ION_ASSETS}/google-credit.png`;
 function mapLocale(): { language?: string; region?: string } {
   const page = (typeof document !== "undefined" ? document.documentElement.lang : "") || "en";
   const browserRegion = typeof navigator !== "undefined" ? /-([A-Z]{2})$/i.exec(navigator.language)?.[1] : undefined;
-  const region = (browserRegion ?? (page.startsWith("pt") ? "PT" : "")).toUpperCase() || undefined;
+  const pageRegion = /-([A-Z]{2})$/i.exec(page)?.[1] ?? (page === "pt" ? "PT" : undefined);
+  const region = (browserRegion ?? pageRegion ?? "").toUpperCase() || undefined;
   const language = page.includes("-") ? page : region ? `${page}-${region}` : page;
   return { language, region };
 }

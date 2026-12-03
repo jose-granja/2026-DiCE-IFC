@@ -153,7 +153,7 @@ test("the HTML report matches the page's language, not always English", async ({
   await runValidation(page);
 
   await page.getByRole("banner").getByRole("button", { name: "Language" }).click();
-  await page.getByRole("menuitem", { name: "Português" }).click();
+  await page.getByRole("menuitem", { name: "Português (Portugal)" }).click();
 
   const download = page.waitForEvent("download", { timeout: 60_000 });
   await page.getByRole("button", { name: "Relatório HTML" }).click();

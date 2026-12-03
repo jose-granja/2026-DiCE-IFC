@@ -348,18 +348,21 @@ export function ViewerCanvas() {
     );
   }, [colouring, models]);
 
-  // ---- the active lens's colours (lib/lens/, applied by LensSync)
+  // ---- the active lens's colours (lib/lens/, applied by LensSync) — or,
+  // while two models are being compared, the comparison's (lib/compare/), in
+  // the lens's place: two colourings on one element would say neither.
   const lensView = useViewerStore((s) => s.lensView);
+  const compareView = useViewerStore((s) => s.compareView);
   useEffect(() => {
-    rendererRef.current?.setLensColours(lensView?.colours ?? null);
-  }, [lensView, models]);
+    rendererRef.current?.setLensColours((compareView ?? lensView)?.colours ?? null);
+  }, [lensView, compareView, models]);
 
   // ---- visibility, isolation and the filters
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
 
-    const translucent = lensView?.translucent;
+    const translucent = (compareView ?? lensView)?.translucent;
     const ghosts = isolationGhostKeys(useViewerStore.getState());
     for (const model of models) {
       const modelId = model.summary.id;
@@ -401,6 +404,7 @@ export function ViewerCanvas() {
     typeFilter,
     facetVisible,
     lensView,
+    compareView,
     isolationGhosts,
   ]);
 

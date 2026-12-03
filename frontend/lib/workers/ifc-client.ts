@@ -15,6 +15,7 @@ import { parseIdsForEngine } from "@/lib/ifc/ids-document";
 import { WorkerPool } from "./pool";
 import type { IfcWorkerApi } from "./ifc.worker";
 import type {
+  ComparisonOptions,
   ElementFilter,
   ElementGroupSource,
   ElementMatch,
@@ -25,6 +26,8 @@ import type {
   EntitySummary,
   MaterialDetailView,
   SurfaceMaterialEntry,
+  ModelComparison,
+  ModelFingerprints,
   ModelGeometry,
   ModelVocabulary,
   VocabularyOptions,
@@ -86,6 +89,14 @@ export type ModelHandle = {
   getGeoreferencing(): Promise<GeoreferenceView>;
   setGeoreferencing(patch: GeoreferencePatch): Promise<void>;
   exportStep(options?: StepExportOptions): Promise<StepExportResult>;
+  /** Every placed element's identity and fingerprints, for comparing revisions. */
+  getComparisonFingerprints(): Promise<ModelFingerprints>;
+  /** Compare two fingerprint sets in this model's worker (the work is pure). */
+  compareModels(
+    base: ModelFingerprints,
+    head: ModelFingerprints,
+    options: ComparisonOptions,
+  ): Promise<ModelComparison>;
   close(): Promise<void>;
 };
 
@@ -171,6 +182,8 @@ export async function openModel(
     getGeoreferencing: () => api.getGeoreferencing(summary.id),
     setGeoreferencing: (patch) => api.setGeoreferencing(summary.id, patch),
     exportStep: (exportOptions) => api.exportStep(summary.id, exportOptions),
+    getComparisonFingerprints: () => api.getComparisonFingerprints(summary.id),
+    compareModels: (base, head, compareOptions) => api.compareModels(base, head, compareOptions),
     close: async () => {
       if (closed) return;
       closed = true;

@@ -800,6 +800,91 @@ export type StepExportResult = {
 };
 
 // ---------------------------------------------------------------------------
+// Model comparison
+// ---------------------------------------------------------------------------
+
+/**
+ * What counts as a change: the element's data (attributes, property and
+ * quantity sets, type), its geometry (shape and position), or either.
+ */
+export type ComparisonScope = "data" | "geometry" | "both";
+
+export type ComparisonState = "added" | "deleted" | "modified" | "unchanged";
+
+/** Why a `modified` element is: its data, its geometry, its spatial container. */
+export type ComparisonChangeKind = "data" | "geometry" | "container";
+
+/**
+ * One element's identity and fingerprints within one model, as the engine
+ * reads it. Plain data, so it crosses the worker boundary; the main thread
+ * never looks inside, it only hands one model's to the other's worker.
+ */
+export type ComparisonFingerprint = {
+  /** Stable identity across revisions: the IFC GlobalId. */
+  key: string;
+  expressId: ExpressId;
+  ifcType: string;
+  name: string;
+  /** Hash of attributes, property sets, quantity sets and type assignment. */
+  dataHash: string;
+  /** One hash per component (`attr:core`, `pset:<Name>`, `qset:<Name>`, `type-assignment`). */
+  components: Record<string, string>;
+  /** Whole-element shape hash, position-independent; absent with no geometry. */
+  geometryHash?: string;
+  /** World box from the same pass, to tell a move from a reshape. */
+  aabb?: Aabb;
+  /** Names from the project down to the storey or space, joined by "/". */
+  container?: string;
+};
+
+export type ModelFingerprints = {
+  modelId: ModelId;
+  elements: ComparisonFingerprint[];
+};
+
+export type ComparisonOptions = {
+  scope: ComparisonScope;
+  /**
+   * Pair elements left over after matching by GlobalId by their content
+   * instead — a re-export that minted new GlobalIds otherwise reads as every
+   * element deleted and added again.
+   */
+  matchByContent: boolean;
+  /** IFC classes left out of the comparison on both sides. */
+  excludeTypes?: string[];
+};
+
+/** How an element left unpaired by GlobalId was paired by its content. */
+export type ContentMatchKind = "renamed" | "moved" | "reshaped" | "respecified";
+
+export type ComparisonEntry = {
+  key: string;
+  state: ComparisonState;
+  /** Non-empty only for `modified`. */
+  changeKinds: ComparisonChangeKind[];
+  /** Components whose hash differs, e.g. `pset:Pset_WallCommon`. */
+  changedComponents: string[];
+  ifcType: string;
+  name: string;
+  /** The element in the base model (deleted, modified, unchanged). */
+  baseExpressId?: ExpressId;
+  /** The element in the head model (added, modified, unchanged). */
+  headExpressId?: ExpressId;
+  /** Set when the pair was found by content rather than GlobalId. */
+  contentMatch?: ContentMatchKind;
+};
+
+export type ModelComparison = {
+  options: ComparisonOptions;
+  counts: Record<ComparisonState, number>;
+  entries: ComparisonEntry[];
+  /** The classes actually left out, normalised to upper case. */
+  excludedTypes: string[];
+  /** Groups the content pass could not pair one-to-one (left as added/deleted). */
+  ambiguousGroups: number;
+};
+
+// ---------------------------------------------------------------------------
 // The adapter
 // ---------------------------------------------------------------------------
 
@@ -953,6 +1038,25 @@ export interface IfcEngineAdapter {
     modelId: ModelId,
     options?: StepExportOptions,
   ): Promise<StepExportResult>;
+
+  /**
+   * Every placed element's identity and fingerprints, for comparing this
+   * model with another revision. Re-meshes the model with geometry hashing
+   * on, so it costs about as much as the first geometry pass; run it on
+   * request, never on load.
+   */
+  getComparisonFingerprints(modelId: ModelId): Promise<ModelFingerprints>;
+
+  /**
+   * Classify each element as added, deleted, modified or unchanged going from
+   * `base` to `head`. Pure: needs neither model loaded here, so it runs in
+   * whichever worker holds one of them.
+   */
+  compareModels(
+    base: ModelFingerprints,
+    head: ModelFingerprints,
+    options: ComparisonOptions,
+  ): Promise<ModelComparison>;
 }
 
 /** Thrown when a `ModelId` is not (or no longer) loaded. */

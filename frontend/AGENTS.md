@@ -81,7 +81,7 @@ else** — permission to send more is not a reason to.
 | SHA-256 of a `SignatureValue` + a nonce (opt-in, when a `TSA_URL` is configured) | `app/api/tsa/route.ts`, this app's own server, then the time-stamp authority | RFC 3161 time-stamps send no CORS headers and the paid ones need credentials (ADR 012) |
 | SHA-256 of a `SignatureValue` + a nonce, as an RFC 3161 request the browser builds (opt-in, the Cartão de Cidadão time-stamp) | the companion on the citizen's machine, then `http://ts.cartaodecidadao.pt/tsa/server` only | the free service the Autenticação.gov app uses limits each caller to 20 in 20 minutes, so it must be the citizen's machine asking, not this app's server (ADR 012, amended 2026-11-22) |
 | The texture library's manifest, then the chosen textures' files by id (while realistic materials is on) | `/texture-library/` on this origin: `backend/` (Django Ninja) for the manifest, nginx for the files | realistic materials in the viewer (ADR 016); chosen in the browser from the model's material names and colours, none of which is sent |
-| The IFC property names in the interface's language: the request names the language (`pt-PT` or `en`), nothing else | `app/api/bsdd/property-names/route.ts`, this app's own server, then bSDD (the IFC dictionary's URI and the language, at most once a day per server) | labels in the properties panel (ADR 017); bSDD sends no CORS headers |
+| The IFC property names in the interface's language: the request names the language (`pt-PT`, `pt-BR`, `en` or `es-ES`), nothing else | `app/api/bsdd/property-names/route.ts`, this app's own server, then bSDD (the IFC dictionary's URI and the language, at most once a day per server) | labels in the properties panel (ADR 017); bSDD sends no CORS headers |
 | The Turnstile widget's own traffic, then its one-time token (opt-in, when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set) | the browser to `challenges.cloudflare.com` on `/human-check` only; the token via `app/api/human-check/route.ts` to Cloudflare's `siteverify` | the human check in front of the site (ADR 013); before the app loads, so no user content exists yet |
 
 There is no account and no project database. The one backend, `backend/`, is
@@ -316,11 +316,12 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
 
 ## 2b. Language
 
-Portuguese and English, both first-class, from a cookie — no `/pt` or `/en`
-prefix and no `app/[locale]/` segment. See `i18n/config.ts` for why.
+Portuguese (Portugal, `pt`), Portuguese (Brazil, `pt-BR`), English (`en`) and
+Spanish (`es`), from a cookie — no `/pt` or `/en` prefix and no
+`app/[locale]/` segment. See `i18n/config.ts` for why.
 
 - **Never hard-code user-visible text.** Every string a user reads comes from
-  `messages/pt.json` and `messages/en.json` via `useTranslations()`. This works
+  `messages/{pt,pt-BR,en,es}.json` via `useTranslations()`. This works
   in Server Components too — next-intl resolves messages synchronously from the
   request config, so a translated page stays static-rendered.
 - **Do not put user-visible prose in `config/`.** `MODULES` used to carry
@@ -331,16 +332,24 @@ prefix and no `app/[locale]/` segment. See `i18n/config.ts` for why.
   verifiable, all green — while every one of 125 components rendered hard-coded
   English. **Test rendered text, never the cookie or the `lang` attribute**;
   both were right throughout. `e2e/locale.spec.ts` is that guard.
-- **Both catalogues, same keys.** A key present in one and missing from the
-  other renders as the key path (`nav.signOut`) at the user. The last test in
-  `locale.spec.ts` sweeps the shell pages in both languages for that pattern.
+- **Every catalogue, same keys.** A key present in one and missing from
+  another renders as the key path (`nav.signOut`) at the user. Add a new
+  string to all four files. `locale.spec.ts` sweeps the shell pages in every
+  language for that pattern.
+- **`pt` is Portugal's code, not `pt-PT`** — existing cookies hold it. Brazilian
+  Portuguese is written from the Portugal text in Brazil's vocabulary (arquivo,
+  tela, usuário, salvar, "Carregando…"), and Spanish from the English, with
+  "tú". The signing and georeferencing content stays factually Portuguese in
+  every language: the module is for the Cartão de Cidadão, not ICP-Brasil.
 - **Portuguese is the default, and is not a translation.** "Cartão de Cidadão",
   "PIN de Assinatura" and "ETRS89 / PT-TM06" are source strings. Write the
   Portuguese first where the module is Portugal-specific.
 - **e2e assertions must match both languages or pin one deliberately.** A
   Chromium with `Accept-Language: en-US` gets English, so an English-only
   assertion passes in CI and hides a break for every Portuguese user. Either
-  match `/english|português/i` or set the `dice-locale` cookie explicitly.
+  match `/english|português/i` or set the `dice-locale` cookie explicitly. The
+  toggle's items are "Português (Portugal)", "Português (Brasil)", "English" and
+  "Español": a bare "Português" name matches two of them.
 
 ## 3. Layout
 
@@ -638,8 +647,9 @@ mistake worth not repeating.)
 
 - **Workers for everything heavy.** Parsing, IDS validation and geometry run in
   `lib/workers/`; the UI thread must survive a 200 MB IFC. Virtualise long tables.
-- **i18n:** `next-intl`, Portuguese *and* English from the start. Signing and
-  georeferencing strings are Portugal-specific — PT is first-class, not a translation.
+- **i18n:** `next-intl`, Portuguese *and* English from the start, with
+  Brazilian Portuguese and Spanish added later. Signing and georeferencing
+  strings are Portugal-specific — PT is first-class, not a translation.
 - **Accessibility:** radix gives keyboard/ARIA for free — keep it. The 3D canvas
   needs a keyboard-navigable tree alternative.
 - **Anything imported by `app/`, `components/`, `lib/` or `config/` belongs in
@@ -1420,6 +1430,48 @@ be duplicated.
   it is there. Projects from before the file carried `lenses.saved` inline;
   still read.
 
+## 8c-ter-bis. Comparing two models
+
+The **Compare** tab (`ComparePanel.tsx`, applied by the always-mounted
+`CompareSync.tsx`, state in `lib/compare/store.ts`) compares two loaded
+revisions of a model, as on ifclite.com: A (base, older) and B (newer). The
+engine is ifclite's own, `@ifc-lite/diff`, called only from the adapter.
+
+- **Pinned to `0.11.0`, exactly**, because that release depends on
+  `@ifc-lite/wasm@10.6.2`, the one `@ifc-lite/geometry` already uses; every
+  later release pins a newer wasm and would ship a second 11 MB copy. Bump it
+  with the rest of the `@ifc-lite` family, not alone. Only `diffModels` and the
+  fingerprint builders are used, and they are plain JS — nothing calls
+  `initDiff`, so the package's own wasm build is never loaded.
+- **Each worker fingerprints its own model** (`getComparisonFingerprints`):
+  every `placedProducts` element with a GlobalId, its data hash (attributes,
+  property and quantity sets, type by name and class — never the type's
+  GlobalId, which a fresh export re-mints), per-set component hashes, its
+  storey path by *name*, and the engine's geometry hash and world box from a
+  second mesh pass with `enableGeometryHashes()`. That pass costs about what
+  loading did, so it runs on "Compare", never on load, and the store keeps
+  each model's fingerprints for the session. The base model's worker then
+  classifies (`compareModels`, pure). Nothing leaves the browser.
+- **Content matching retires what it pairs.** With `matchUnpairedByContent`
+  the engine removes a re-GUIDed pair from `entries` and `counts` and reports
+  it only under `contentMatches`; `toComparison` in the adapter puts each 1:1
+  committed match back as one entry (`renamed` → unchanged) and returns
+  ambiguous groups as the adds and deletes they were. Counting `entries` alone
+  made re-exported elements vanish from the totals.
+- **What it draws:** B's added (blue-green) and modified (amber) coloured, its
+  unchanged ghosted, and of A only what was deleted (magenta) — a matched
+  element is never drawn twice. `compareView` in the viewer store, like
+  `lensView` and **in its place while on**: two colourings on one element say
+  neither. Ending the comparison restores the lens and the user's own
+  visibility untouched. A and B default to the first two models by file name,
+  not load order — files opened together finish parsing in any order.
+- **"What changed" is read, not hashed.** Opening a modified row reads both
+  elements' `ElementInfo` and lists each differing value
+  (`lib/compare/element-diff.ts`); the hashes only say *that* something did.
+- `lib/ifc/__tests__/model-comparison.test.ts` edits `clash-ifc4.ifc` into a
+  second revision (renamed, moved, deleted, added, re-GUIDed) and pins each
+  verdict; `lib/compare/__tests__/` pins the view and the value diff.
+
 ## 8c-quater. Textures: the model's own, then realistic materials (ADRs 014, 016)
 
 Per element: the model's own texture, then a texture from the hosted library
@@ -1816,7 +1868,7 @@ The IDS editor offers vocabulary from two sources: the **loaded model** and the
 - **A property's bSDD name is a label, never its name** (ADR 017,
   `lib/bsdd/property-names.ts`, `use-property-names.ts`). The properties panel
   shows bSDD's name in the interface's language under the IFC one — pt-PT in
-  Portuguese, English in English, never both (`PropertyTable`'s `translations`,
+  Portugal's Portuguese, pt-BR in Brazil's, es-ES in Spanish, English in English, never both (`PropertyTable`'s `translations`,
   `data-property-translation="<language>"`) — and its filter finds it; the IFC name is still
   what everything matches on. Only in `Pset_*`/`Qto_*` sets, which IFC
   reserves for buildingSMART's own. **Entity attributes are labelled too**

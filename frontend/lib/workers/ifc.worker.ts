@@ -18,6 +18,7 @@ import type { EngineIdsDocument } from "@/lib/ifc/ids-document";
 
 import { getIfcAdapter } from "@/lib/ifc/adapter";
 import type {
+  ComparisonOptions,
   EditableAttribute,
   ElementFilter,
   ElementGroupSource,
@@ -26,6 +27,7 @@ import type {
   GeoreferencePatch,
   LoadModelInput,
   LoadProgress,
+  ModelFingerprints,
   ModelId,
   QuantityQuery,
   StepExportOptions,
@@ -203,6 +205,19 @@ const api = {
 
   getGeoreferencing(modelId: ModelId) {
     return adapter.getGeoreferencing(modelId);
+  },
+
+  /** Re-meshes the model with hashing on; see the adapter. */
+  getComparisonFingerprints(modelId: ModelId) {
+    return adapter.getComparisonFingerprints(modelId);
+  },
+
+  /**
+   * Pure: both sides arrive as plain data, so it runs in whichever worker the
+   * caller holds — off the UI thread, which two large models would freeze.
+   */
+  compareModels(base: ModelFingerprints, head: ModelFingerprints, options: ComparisonOptions) {
+    return adapter.compareModels(base, head, options);
   },
 
   setGeoreferencing(modelId: ModelId, patch: GeoreferencePatch) {

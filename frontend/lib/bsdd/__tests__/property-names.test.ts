@@ -61,6 +61,8 @@ describe("labels", () => {
   it("in the interface's language only", () => {
     expect(propertyNameLanguages("pt")).toEqual(["pt-PT"]);
     expect(propertyNameLanguages("en")).toEqual(["en"]);
+    expect(propertyNameLanguages("pt-BR")).toEqual(["pt-BR"]);
+    expect(propertyNameLanguages("es")).toEqual(["es-ES"]);
   });
 
   it("only for buildingSMART's own sets", () => {

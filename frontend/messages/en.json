@@ -248,7 +248,9 @@
       "lens": "Lens",
       "lensActive": "A lens is on",
       "validation": "Validation",
-      "envelope": "Envelope"
+      "envelope": "Envelope",
+      "compare": "Compare",
+      "compareActive": "Two models are being compared"
     },
     "clash": {
       "title": "Clash detection",
@@ -1799,7 +1801,8 @@
       "clash": "Clash detection",
       "bcf": "BCF topics",
       "validation": "IFC validation",
-      "envelope": "Building envelope"
+      "envelope": "Building envelope",
+      "compare": "Model comparison"
     },
     "realistic": {
       "credit": "Textures:"
@@ -1932,6 +1935,78 @@
       "georefNone": "The model has no georeferencing: both files are in its own coordinates only. Georeference it in the Geo tab first to export it on the map.",
       "exportCityJson": "Export CityJSON",
       "exportCityGml": "Export CityGML"
+    },
+    "comparePanel": {
+      "setup": "Models to compare",
+      "base": "A — older revision (base)",
+      "head": "B — newer revision",
+      "swap": "Swap A and B",
+      "scope": "What counts as a change",
+      "scopes": {
+        "both": "Data and geometry",
+        "data": "Data only (attributes, properties, quantities, type)",
+        "geometry": "Geometry only (shape and position)"
+      },
+      "matchByContent": "Match re-exported elements by content",
+      "matchByContentHint": "Pairs elements whose GlobalId changed but whose content did not, instead of reporting them deleted and added again.",
+      "ignoreOpenings": "Ignore openings",
+      "ignoreOpeningsHint": "An opening goes with its door or window, so it would count the same change twice.",
+      "compare": "Compare models",
+      "compareAgain": "Compare again",
+      "status": {
+        "fingerprinting": "Reading both models…",
+        "comparing": "Comparing…",
+        "idle": "",
+        "done": "",
+        "failed": ""
+      },
+      "sameModel": "Pick two different models.",
+      "failed": "The comparison failed: {error}",
+      "modelNotLoaded": "one of the models is no longer loaded",
+      "localOnly": "Both models are read in this browser; nothing is sent.",
+      "needTwoModels": "Load two revisions of a model — the older and the newer — to see what was added, deleted and modified between them.",
+      "clear": "End the comparison",
+      "results": "Comparison results",
+      "showStates": "Show or hide each kind of change",
+      "showState": "Show these in the 3D view",
+      "hideState": "Hide these in the 3D view",
+      "states": {
+        "added": "Added",
+        "modified": "Modified",
+        "deleted": "Deleted",
+        "unchanged": "Unchanged"
+      },
+      "kinds": {
+        "data": "Data",
+        "geometry": "Geometry",
+        "container": "Location in the structure"
+      },
+      "excluded": "Left out: {types}",
+      "ambiguous": "{count, plural, one {# group of look-alike elements could not be paired by content and is shown as deleted and added} other {# groups of look-alike elements could not be paired by content and are shown as deleted and added}}",
+      "identical": "No differences: every element is the same in both models.",
+      "search": "Search by name, class or GlobalId",
+      "noMatches": "Nothing matches.",
+      "detail": "What changed",
+      "onlyInHead": "Only in B: this element is new.",
+      "onlyInBase": "Only in A: this element was removed.",
+      "geometryChanged": "Its shape or position changed.",
+      "containerChanged": "It is in a different storey or space.",
+      "readingValues": "Reading both versions…",
+      "noValueChanges": "No attribute or property value differs; the change is in how the data is organised (for example, a property moved to another set).",
+      "detailFailed": "Could not read this element from both models.",
+      "absent": "absent",
+      "empty": "empty",
+      "columns": {
+        "name": "Name",
+        "before": "A",
+        "after": "B"
+      },
+      "contentMatch": {
+        "renamed": "Paired by content: only its GlobalId changed.",
+        "moved": "Paired by content: same element, moved.",
+        "reshaped": "Paired by content: same element, reshaped.",
+        "respecified": "Paired by content: same shape and place, different data."
+      }
     }
   },
   "idsCreate": {

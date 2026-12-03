@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Crosshair,
   Funnel,
+  GitCompareArrows,
   Glasses,
   Globe,
   ListTree,
@@ -36,6 +37,7 @@ export type ToolTab =
   | "ids"
   | "validation"
   | "clash"
+  | "compare"
   | "bcf";
 
 export const TOOL_TAB_ICONS: Record<ToolTab, LucideIcon> = {
@@ -52,5 +54,6 @@ export const TOOL_TAB_ICONS: Record<ToolTab, LucideIcon> = {
   ids: ClipboardCheck,
   validation: ShieldCheck,
   clash: Crosshair,
+  compare: GitCompareArrows,
   bcf: MessagesSquare,
 };
