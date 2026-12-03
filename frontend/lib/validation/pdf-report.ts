@@ -39,6 +39,31 @@ const STATUS_COLOUR: Record<string, string> = {
   valid: "#15803d", warning: "#b45309", invalid: "#b91c1c", skipped: MUTED, failed: "#b91c1c",
 };
 
+/** A break pdfmake may take, invisible and zero-width (Roboto has the glyph). */
+const SOFT_BREAK = "\u200B";
+/** Longest run of characters left without a break in a table cell, about 2 cm at its size. */
+const MAX_UNBROKEN = 16;
+/** In running text a word is broken only when it could not fit a line otherwise. */
+const MAX_UNBROKEN_PROSE = 60;
+
+/**
+ * Lets pdfmake wrap text that has no spaces. A value written as JSON or a STEP
+ * instance (`#71=IfcWall('7Yv…',#5,…)`) is one "word" to it, and a table column
+ * is never narrower than its longest word, so a 400-character value pushed the
+ * table past the page's edge. Breaks go after punctuation, between the words of
+ * a CamelCase name (`IfcRelContained|In|Spatial|Structure`), and every `max`
+ * characters where there is neither. Shorter words are untouched.
+ */
+export function breakable(text: string, max = MAX_UNBROKEN): string {
+  return text.replace(new RegExp(`\\S{${max + 1},}`, "g"), (word) =>
+    word
+      .replace(/([,;:=/\\|(){}[\]])(?=\S)/g, `$1${SOFT_BREAK}`)
+      .replace(/(?<=\p{Ll})(?=\p{Lu})/gu, SOFT_BREAK)
+      .split(SOFT_BREAK)
+      .map((part) => part.replace(new RegExp(`.{${max}}(?=.)`, "gu"), `$&${SOFT_BREAK}`))
+      .join(SOFT_BREAK));
+}
+
 export function validationReportFileName(modelName: string): string {
   const base = modelName.replace(/\.[^.]+$/, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return `${base || "model"}-validation.pdf`;
@@ -95,7 +120,7 @@ export function buildValidationReport(input: ValidationReportInput, t: ReportTra
     content.push({ text: t(`stages.${stage}`), style: "sectionTitle", pageBreak: "before" });
     if (result.status === "skipped") content.push({ text: t("skipped", { stage: t(`stages.${result.info.reason}`) }), color: MUTED });
     if (result.status === "failed") content.push({ text: t("failed", { reason: result.info.reason ?? "" }), color: STATUS_COLOUR.failed });
-    for (const crash of crashed) content.push({ text: t("crashed", { rule: crash.rule, error: crash.error }), style: "small", margin: [0, 0, 0, 4] });
+    for (const crash of crashed) content.push({ text: breakable(t("crashed", { rule: crash.rule, error: crash.error }), MAX_UNBROKEN_PROSE), style: "small", margin: [0, 0, 0, 4] });
 
     for (const group of stageGroups) {
       const shown = group.outcomes.slice(0, MAX_ROWS_PER_RULE);
@@ -106,33 +131,37 @@ export function buildValidationReport(input: ValidationReportInput, t: ReportTra
           {
             text: [
               { text: group.severity === "ERROR" ? `${t("error")} · ` : `${t("warning")} · `, color: group.severity === "ERROR" ? STATUS_COLOUR.invalid : STATUS_COLOUR.warning, bold: true },
-              { text: explain ? groupTitle(group, explain) : group.title, bold: true },
+              { text: breakable(explain ? groupTitle(group, explain) : group.title, MAX_UNBROKEN_PROSE), bold: true },
               { text: `  (${t("occurrences", { count: group.outcomes.length })})`, color: MUTED },
             ],
             margin: [0, 10, 0, 2],
           },
-          ...(explanation ? [{ text: explanation, fontSize: 8, margin: [0, 0, 0, 3] } as Content] : []),
-          ...(group.doc ? [{ text: group.doc, link: group.doc, style: "link", fontSize: 7.5, margin: [0, 0, 0, 4] } as Content] : []),
+          ...(explanation ? [{ text: breakable(explanation, MAX_UNBROKEN_PROSE), fontSize: 8, margin: [0, 0, 0, 3] } as Content] : []),
+          ...(group.doc ? [{ text: breakable(group.doc, MAX_UNBROKEN_PROSE), link: group.doc, style: "link", fontSize: 7.5, margin: [0, 0, 0, 4] } as Content] : []),
         ],
         unbreakable: true,
       });
+      // Explained, an occurrence says what was found in words; the service's raw values otherwise.
+      const rows = shown.map((o) => {
+        const note = explain ? outcomeNote(o, group, explain) : null;
+        return {
+          instance: o.inst ? `#${o.inst}` : "—",
+          entity: breakable(o.entity ?? ""),
+          expected: note ? "" : breakable(describeValue(o.expected, 400)),
+          observed: breakable(note ?? describeValue(o.observed, 400)),
+        };
+      });
+      // An empty "Expected" column would take half the room the observation needs.
+      const withExpected = rows.some((row) => row.expected);
       content.push({
         table: {
           headerRows: 1,
           dontBreakRows: true,
-          widths: [52, 90, "*", "*"],
+          widths: withExpected ? [52, 90, "*", "*"] : [52, 90, "*"],
           body: [
-            [t("instance"), t("entity"), t("expected"), t("observed")].map((text): TableCell => ({ text, style: "tableHeader" })),
-            ...shown.map((o): TableCell[] => {
-              // Explained, an occurrence says what was found in words; the service's raw values otherwise.
-              const note = explain ? outcomeNote(o, group, explain) : null;
-              return [
-                o.inst ? `#${o.inst}` : "—",
-                o.entity ?? "",
-                note ? "" : describeValue(o.expected, 400),
-                note ?? describeValue(o.observed, 400),
-              ];
-            }),
+            [t("instance"), t("entity"), ...(withExpected ? [t("expected")] : []), t("observed")]
+              .map((text): TableCell => ({ text, style: "tableHeader" })),
+            ...rows.map((row): TableCell[] => [row.instance, row.entity, ...(withExpected ? [row.expected] : []), row.observed]),
           ],
         },
         layout: "lightHorizontalLines",
@@ -170,7 +199,7 @@ export function buildValidationReport(input: ValidationReportInput, t: ReportTra
 
 function keyValues(rows: Array<[string, string]>): Content {
   return {
-    table: { widths: [110, "*"], body: rows.map(([key, value]): TableCell[] => [{ text: key, color: MUTED }, value]) },
+    table: { widths: [110, "*"], body: rows.map(([key, value]): TableCell[] => [{ text: key, color: MUTED }, breakable(value, MAX_UNBROKEN_PROSE)]) },
     layout: "noBorders",
     margin: [0, 0, 0, 8],
   };
