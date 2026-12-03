@@ -24,7 +24,7 @@ import messages from "@/messages/en.json";
 import portuguese from "@/messages/pt.json";
 import { validationToBcf } from "../bcf-export";
 import { findingGroups } from "../findings";
-import { buildValidationReport, MAX_ROWS_PER_RULE, validationReportFileName } from "../pdf-report";
+import { breakable, buildValidationReport, MAX_ROWS_PER_RULE, validationReportFileName } from "../pdf-report";
 import type { StageResult, ValidationStage } from "../stages";
 import results from "./fixtures/georeferenced-wall-results.json";
 
@@ -102,6 +102,34 @@ describe("buildValidationReport", () => {
   it("speaks Portuguese, and caps each rule's rows", () => {
     expect(text(definition("pt").content)).toContain("Regras normativas — acordos de implementação");
     expect(MAX_ROWS_PER_RULE).toBeGreaterThan(0);
+  });
+
+  it("lets text with no spaces wrap, and leaves words alone", () => {
+    const step = `#5988=IfcBuildingElementProxy('2Kz$4Xq1n0aQ7v8W9yZ_AB',#5,'Proxy:${"x".repeat(60)}',$,'Type',#5987,#5986,'123456')`;
+    const broken = breakable(step);
+    expect(broken.replaceAll("\u200B", "")).toBe(step);
+    expect(Math.max(...broken.split("\u200B").map((part) => part.length))).toBeLessThanOrEqual(16);
+    expect(breakable("a short sentence")).toBe("a short sentence");
+    expect(breakable("IfcRelContainedInSpatialStructure").split("\u200B")).toEqual(["Ifc", "Rel", "Contained", "In", "Spatial", "Structure"]);
+    expect(breakable("IfcBuildingElementProxy", 60)).toBe("IfcBuildingElementProxy");
+  });
+
+  it("keeps a table with a long unbroken value inside the page", async () => {
+    // A STEP instance as the schema check quotes it: one 400-character "word".
+    const step = `#5988=IfcBuildingElementProxy('2Kz$4Xq1n0aQ7v8W9yZ_AB',#5,'${"Proxy".repeat(60)}',$,#5987,#5986,'123456',.NOTDEFINED.)`;
+    const schema = byStage.schema!;
+    const long = { ...schema, outcomes: [{ ...schema.outcomes.find((o) => o.severity === "ERROR")!, observed: { value: step }, expected: JSON.stringify({ names: Array(20).fill("Pset_Example") }) }] };
+    const doc = buildValidationReport(
+      { modelName: input.modelName, validatedAt: input.validatedAt, seconds: 1, results: { ...byStage, schema: long }, build, generatedAt: input.validatedAt, locale: "en" },
+      translate("validationReport"),
+    );
+    const lefts: number[] = [];
+    doc.pageBreakBefore = (node) => { if (node.startPosition) lefts.push(node.startPosition.left); return false; };
+    pdfMake.addVirtualFileSystem(fontFiles);
+    await pdfMake.createPdf(doc).getBuffer();
+    expect(lefts.length).toBeGreaterThan(10);
+    // A4 is 595 pt wide, with 40 pt margins: nothing may start past the right margin.
+    expect(Math.max(...lefts)).toBeLessThan(595 - 40);
   });
 
   it("renders to a real PDF", async () => {

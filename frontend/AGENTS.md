@@ -1810,7 +1810,10 @@ Pyodide, its packages and the rules are this origin's `public/validator/`.
   topic names the STEP `#id`) — downloaded and handed to the BCF manager. And a
   PDF (`lib/validation/pdf-report.ts`, pure, pdfmake loaded on click): a cover
   with the stages and the pinned versions, then each rule with its occurrences,
-  at most `MAX_ROWS_PER_RULE` listed. Both share `findings.ts`'s grouping with
+  at most `MAX_ROWS_PER_RULE` listed. Every cell goes through `breakable()`:
+  a pdfmake column is never narrower than its longest word, and a JSON value or
+  a quoted STEP instance is one 400-character word, which pushed the table off
+  the page. Both share `findings.ts`'s grouping with
   the panel. Their tests run on real service output
   (`lib/validation/__tests__/fixtures/`, regenerated with `validator:check --json`).
 - **Our own rules are a stage of their own, `dice_rules`, never mixed into the
