@@ -1510,6 +1510,7 @@ export class ViewerRenderer {
     this.updateOriginMarkerScales();
     this.updateSectionGizmoScales();
     this.flushSectionCaps();
+    this.updatePanorama();
     // Before the draw: the tile set streams from where the camera is now, and
     // updating after would render a frame behind the camera every frame.
     if (this.globe && this.globeOrigin) {
@@ -2830,6 +2831,7 @@ export class ViewerRenderer {
    * length); the default looks from above and to one side.
    */
   fitToBounds(bounds: { min: Vec3; max: Vec3 } | null, direction?: Vec3) {
+    this.leavePanorama();
     this.orbitPivot.set(null);
     if (!bounds) return;
 
@@ -2872,6 +2874,7 @@ export class ViewerRenderer {
 
   /** Frame visible model geometry together with every visible model origin. */
   fitToBoundsAndOrigins(bounds: { min: Vec3; max: Vec3 } | null) {
+    this.leavePanorama();
     const box = bounds
       ? new THREE.Box3(
           new THREE.Vector3(...bounds.min),
@@ -3474,6 +3477,7 @@ export class ViewerRenderer {
 
   /** Orbit by cube-drag deltas expressed in degrees. */
   orbit(deltaX: number, deltaY: number) {
+    this.leavePanorama();
     this.controls.rotateLeft((deltaX * Math.PI) / 180);
     this.controls.rotateUp((deltaY * Math.PI) / 180);
     this.orbitPivot.update();
@@ -3563,6 +3567,7 @@ export class ViewerRenderer {
 
   /** Move to a named building view without changing zoom or orbit target. */
   setStandardView(view: StandardView) {
+    this.leavePanorama();
     this.setViewDirection(standardViewDirection(view));
   }
 
@@ -3572,6 +3577,7 @@ export class ViewerRenderer {
    * edges and corners, as well as its faces.
    */
   setViewDirection(from: Vec3) {
+    this.leavePanorama();
     const direction = new THREE.Vector3(...from);
     if (direction.lengthSq() === 0) return;
     direction.normalize();
@@ -4112,6 +4118,164 @@ export class ViewerRenderer {
     this.updatePointCloudMarker();
   }
 
+  /**
+   * Where a point given in a cloud's own frame (as its decoded `positions` are)
+   * is in the scene, following the cloud's placement. Null when there is no
+   * such cloud.
+   */
+  pointCloudToScene(id: string, local: Vec3): Vec3 | null {
+    const points = this.pointClouds.get(id);
+    if (!points) return null;
+    points.updateMatrixWorld();
+    return points.localToWorld(new THREE.Vector3(local[0], local[1], local[2])).toArray() as Vec3;
+  }
+
+  // -------------------------------------------------------------------------
+  // A 360° photograph laid over the model, seen from where it was taken
+  // -------------------------------------------------------------------------
+
+  private panorama: {
+    mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    position: THREE.Vector3;
+    saved: ViewerCameraState;
+    damping: boolean;
+  } | null = null;
+  private panoramaExitListeners = new Set<() => void>();
+
+  /** What a texture may be on this GPU — `panoramaTexture` sizes the picture to it. */
+  get gpuLimits(): { maxTextureSize: number; maxAnisotropy: number } {
+    return {
+      maxTextureSize: this.renderer.capabilities.maxTextureSize,
+      maxAnisotropy: this.renderer.capabilities.getMaxAnisotropy(),
+    };
+  }
+
+  get panoramaActive(): boolean {
+    return this.panorama !== null;
+  }
+
+  /**
+   * Stand the camera where a photograph was taken and draw the photograph over
+   * the scene, `opacity` of the way (0 = the model alone, 1 = the photograph
+   * alone). The camera turns in place (`setPanoramaLook`) and the orbit
+   * controls are off until `exitPanorama`, which puts the camera back exactly
+   * where it was. Calling it again replaces the photograph and keeps that
+   * saved camera.
+   *
+   * The photograph is a unit sphere (`panoramaGeometry`) kept round the camera
+   * and drawn after everything, without depth, so it lies over the model as a
+   * picture rather than in it. The renderer owns `geometry` and `texture` from
+   * here on.
+   */
+  enterPanorama(args: {
+    position: Vec3;
+    geometry: THREE.BufferGeometry;
+    texture: THREE.Texture;
+    opacity: number;
+    look: { yaw: number; pitch: number; fov: number };
+  }) {
+    let saved: ViewerCameraState;
+    let damping: boolean;
+    if (this.panorama) {
+      ({ saved, damping } = this.panorama);
+      this.disposePanoramaMesh();
+    } else {
+      saved = this.getCameraState();
+      damping = this.controls.enableDamping;
+      // Let any orbit still coasting finish now, not after the camera has moved.
+      this.controls.enableDamping = false;
+      this.controls.update();
+      this.setProjection("perspective");
+      this.orbitPivot.set(null);
+    }
+    this.controls.enabled = false;
+
+    const material = new THREE.MeshBasicMaterial({
+      map: args.texture,
+      transparent: true,
+      opacity: args.opacity,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const mesh = new THREE.Mesh(args.geometry, material);
+    mesh.renderOrder = Number.MAX_SAFE_INTEGER;
+    mesh.frustumCulled = false;
+    // Never in the way of a pick: what is under the cursor is the model.
+    mesh.raycast = () => {};
+    this.scene.add(mesh);
+    this.panorama = { mesh, position: new THREE.Vector3(...args.position), saved, damping };
+    this.setPanoramaLook(args.look);
+  }
+
+  setPanoramaOpacity(opacity: number) {
+    if (this.panorama) this.panorama.mesh.material.opacity = THREE.MathUtils.clamp(opacity, 0, 1);
+  }
+
+  /** Turn the camera where it stands: yaw 0 faces −Z and grows turning right. */
+  setPanoramaLook(look: { yaw: number; pitch: number; fov: number }) {
+    const panorama = this.panorama;
+    if (!panorama || !(this.camera instanceof THREE.PerspectiveCamera)) return;
+    const cosPitch = Math.cos(look.pitch);
+    const direction = new THREE.Vector3(Math.sin(look.yaw) * cosPitch, Math.sin(look.pitch), -Math.cos(look.yaw) * cosPitch);
+    this.camera.position.copy(panorama.position);
+    // The orbit controls aim the camera at their target every frame, so the
+    // target goes where the camera looks, a metre ahead.
+    this.controls.target.copy(panorama.position).add(direction);
+    this.camera.lookAt(this.controls.target);
+    this.camera.fov = look.fov;
+    this.camera.updateProjectionMatrix();
+    this.notifyCameraRotation();
+  }
+
+  /** Put the camera back where it was before `enterPanorama`. */
+  exitPanorama() {
+    const panorama = this.panorama;
+    if (!panorama) return;
+    this.disposePanoramaMesh();
+    this.panorama = null;
+    this.controls.enabled = true;
+    this.controls.enableDamping = panorama.damping;
+    this.setCameraState(panorama.saved);
+    this.controls.update();
+  }
+
+  /** Called when something else takes the camera (a viewpoint, a fit, the view cube). */
+  onPanoramaExit(listener: () => void): () => void {
+    this.panoramaExitListeners.add(listener);
+    return () => this.panoramaExitListeners.delete(listener);
+  }
+
+  /**
+   * Another part of the viewer is moving the camera: the photograph is left,
+   * with the camera restored first so that move starts from the view the user
+   * knows, and whoever showed the photograph is told.
+   */
+  private leavePanorama() {
+    if (!this.panorama) return;
+    this.exitPanorama();
+    for (const listener of this.panoramaExitListeners) listener();
+  }
+
+  private disposePanoramaMesh() {
+    const mesh = this.panorama?.mesh;
+    if (!mesh) return;
+    this.scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.map?.dispose();
+    mesh.material.dispose();
+  }
+
+  /** Keep the photograph round the camera, inside the clipping range. */
+  private updatePanorama() {
+    const panorama = this.panorama;
+    if (!panorama) return;
+    const { mesh } = panorama;
+    mesh.position.copy(this.camera.position);
+    mesh.scale.setScalar(THREE.MathUtils.clamp(Math.sqrt(this.camera.near * this.camera.far), this.camera.near * 4, this.camera.far * 0.5));
+  }
+
   setPointCloudVisible(id: string, visible: boolean) {
     const points = this.pointClouds.get(id);
     if (points) points.visible = visible;
@@ -4236,6 +4400,7 @@ export class ViewerRenderer {
   }
 
   setCameraState(state: ViewerCameraState) {
+    this.leavePanorama();
     this.orbitPivot.set(null);
     if (state.projection) this.setProjection(state.projection);
     this.camera.position.set(...state.position);
@@ -5301,6 +5466,7 @@ export class ViewerRenderer {
     this.controls.dispose();
     for (const modelId of [...this.models.keys()]) this.removeModel(modelId);
     for (const id of [...this.pointClouds.keys()]) this.removePointCloud(id);
+    this.exitPanorama();
     this.pointEdl.dispose();
     this.ghostMaterial?.dispose();
     this.surfaceUniforms.uSurfaceMaps.value.dispose();

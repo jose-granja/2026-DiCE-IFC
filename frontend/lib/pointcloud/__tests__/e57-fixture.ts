@@ -94,7 +94,22 @@ function packets(streams: Uint8Array[], count: number) {
   return result;
 }
 
-export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; description?: string } = {}): Uint8Array<ArrayBuffer> {
+export type FixtureImage = {
+  name: string;
+  /** Index into `scans` of the scan it belongs to. */
+  scan?: number;
+  kind: "spherical" | "pinhole";
+  bytes: Uint8Array;
+  translation?: Triple;
+  rotation?: [number, number, number, number];
+  width?: number;
+  height?: number;
+};
+
+export function e57Fixture(
+  scans: Scan[],
+  options: { xmlFirst?: boolean; description?: string; images?: FixtureImage[] } = {},
+): Uint8Array<ArrayBuffer> {
   const pageSize = 1024;
   const payload = pageSize - 4;
   const physical = (logical: number) => Math.floor(logical / payload) * pageSize + logical % payload;
@@ -107,6 +122,12 @@ export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; descrip
   const offsets = layouts.map((layout) => {
     const offset = cursor;
     cursor += 32 + layout.packets.reduce((sum, packet) => sum + packet.length, 0);
+    return offset;
+  });
+  const images = options.images ?? [];
+  const imageOffsets = images.map(({ bytes }) => {
+    const offset = cursor;
+    cursor += 16 + bytes.length;
     return offset;
   });
   const floats = (names: string[], values: number[]) => names.map((name, i) => `<${name} type="Float">${values[i]}</${name}>`).join("");
@@ -126,7 +147,25 @@ export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; descrip
           </prototype><codecs type="Vector" allowHeterogeneousChildren="1"/>
         </points>
       </vectorChild>`).join("")}
-    </data3D></e57Root>`);
+    </data3D>
+    <images2D type="Vector" allowHeterogeneousChildren="1">${images.map((image, index) => `
+      <vectorChild type="Structure"><guid type="String">image-${index}</guid>
+        <name type="String"><![CDATA[${image.name}]]></name>
+        ${image.scan === undefined ? "" : `<associatedData3DGuid type="String">scan-${image.scan}</associatedData3DGuid>`}
+        <pose type="Structure">
+          <rotation type="Structure">${floats(["w", "x", "y", "z"], image.rotation ?? [1, 0, 0, 0])}</rotation>
+          <translation type="Structure">${floats(["x", "y", "z"], image.translation ?? [0, 0, 0])}</translation>
+        </pose>
+        <${image.kind}Representation type="Structure">
+          <jpegImage type="Blob" fileOffset="${physical(imageOffsets[index])}" length="${image.bytes.length}"/>
+          <imageWidth type="Integer">${image.width ?? 8}</imageWidth>
+          <imageHeight type="Integer">${image.height ?? 4}</imageHeight>
+          <pixelWidth type="Float">${image.kind === "spherical" ? (2 * Math.PI) / (image.width ?? 8) : 0.000006}</pixelWidth>
+          <pixelHeight type="Float">${image.kind === "spherical" ? Math.PI / (image.height ?? 4) : 0.000006}</pixelHeight>
+          ${image.kind === "pinhole" ? '<focalLength type="Float">0.01</focalLength>' : ""}
+        </${image.kind}Representation>
+      </vectorChild>`).join("")}
+    </images2D></e57Root>`);
   const xmlOffset = options.xmlFirst ? 48 : cursor;
   if (options.xmlFirst && xmlOffset + xml.length > offsets[0]) throw new Error("Fixture XML too large");
   const logical = new Uint8Array(Math.max(cursor, xmlOffset + xml.length));
@@ -139,6 +178,13 @@ export function e57Fixture(scans: Scan[], options: { xmlFirst?: boolean; descrip
   view.setBigUint64(32, BigInt(xml.length), true);
   view.setBigUint64(40, BigInt(pageSize), true);
   logical.set(xml, xmlOffset);
+
+  images.forEach(({ bytes }, index) => {
+    const section = imageOffsets[index];
+    view.setUint8(section, 0);
+    view.setBigUint64(section + 8, BigInt(16 + bytes.length), true);
+    logical.set(bytes, section + 16);
+  });
 
   layouts.forEach((layout, scanIndex) => {
     const section = offsets[scanIndex];

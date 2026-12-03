@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { AlertTriangle, Eye, EyeOff, Focus, X } from "lucide-react";
+import { AlertTriangle, Camera, Eye, EyeOff, Focus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { getActiveRenderer } from "@/lib/viewer/active-renderer";
 import { availableModes, type PointColourMode } from "@/lib/pointcloud/colour";
 import type { CloudFrame } from "@/lib/pointcloud/place";
+import { usePanoramaStore } from "@/lib/viewer/panorama-store";
 import { removePointCloud } from "@/lib/viewer/pointcloud-loader";
 import { resolveCloudTransform } from "@/lib/viewer/pointcloud-placement";
 import { usePointCloudStore } from "@/lib/viewer/pointcloud-store";
@@ -32,6 +33,7 @@ import { useViewerStore } from "@/lib/viewer/store";
  */
 export function PointCloudList() {
   const t = useTranslations("viewer.pointClouds");
+  const tPanorama = useTranslations("viewer.panorama");
   const clouds = usePointCloudStore((state) => state.clouds);
   const update = usePointCloudStore((state) => state.update);
   const edgeShading = usePointCloudStore((state) => state.edgeShading);
@@ -198,6 +200,49 @@ export function PointCloudList() {
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {entry.cloud && entry.cloud.stations.length > 0 && (
+                    <div className="space-y-1" data-point-cloud-photos>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor={`${entry.id}-photos`} className="text-xs font-normal">
+                          {t("photos", { count: entry.cloud.stations.length })}
+                        </Label>
+                        <Switch
+                          id={`${entry.id}-photos`}
+                          aria-label={t("showPhotos")}
+                          title={t("showPhotos")}
+                          checked={entry.showPhotos}
+                          onCheckedChange={(showPhotos) => update(entry.id, { showPhotos })}
+                        />
+                      </div>
+                      <ul className="max-h-36 overflow-y-auto">
+                        {entry.cloud.stations.map((station, index) => {
+                          const name = station.name || tPanorama("location", { number: index + 1 });
+                          return (
+                            <li key={station.id}>
+                              <button
+                                type="button"
+                                data-panorama-open={name}
+                                className="hover:bg-accent focus-visible:outline-ring flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs focus-visible:outline-2"
+                                aria-label={tPanorama("open", { name })}
+                                onClick={() =>
+                                  usePanoramaStore.getState().open({ cloudId: entry.id, station: index, photo: 0 })
+                                }
+                              >
+                                <Camera className="text-primary h-3.5 w-3.5 shrink-0" aria-hidden />
+                                <span className="min-w-0 flex-1 truncate">{name}</span>
+                                <span className="text-muted-foreground shrink-0 text-[11px]">
+                                  {station.photos[0].kind === "spherical"
+                                    ? t("panorama")
+                                    : t("photoCount", { count: station.photos.length })}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
 
                   {problem && (
                     <p className="text-warning flex items-start gap-1 text-[11px]" role="status">

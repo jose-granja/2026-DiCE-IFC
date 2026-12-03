@@ -28,7 +28,8 @@ import {
 } from "@ifc-lite/pointcloud";
 
 import { createLazSource, type LazPerfLoader } from "./laz";
-import { prepareE57 } from "./e57";
+import { prepareE57, readE57Xml } from "./e57";
+import { panoramaStations, parseE57Photos, type PanoramaStation } from "./e57-images";
 import { createE57Source } from "./e57-source";
 import type { PointCloudFormat } from "./formats";
 import type { PointSource } from "./source";
@@ -49,6 +50,11 @@ export type DecodedPointCloud = {
   pointCount: number;
   /** How many the file holds. More than `pointCount` when it was thinned. */
   sourcePointCount: number;
+  /**
+   * Where the file's photographs were taken, positioned like `positions`
+   * (E57 only; see `e57-images.ts`). The pictures stay in the file.
+   */
+  stations: PanoramaStation[];
 };
 
 export type DecodeOptions = {
@@ -142,6 +148,17 @@ async function findOrigin(
   }
 }
 
+/** Photographs are a bonus: a file whose images cannot be read still opens as points. */
+async function findStations(blob: Blob, origin: Triple, signal?: AbortSignal): Promise<PanoramaStation[]> {
+  try {
+    const { xml, pageSize } = await readE57Xml(blob, signal);
+    return panoramaStations(parseE57Photos(xml, pageSize), origin);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return [];
+  }
+}
+
 export async function decodePointCloud(
   blob: Blob,
   format: PointCloudFormat,
@@ -153,6 +170,7 @@ export async function decodePointCloud(
   if (format === "e57") blob = await prepareE57(blob, signal);
 
   const origin = await findOrigin(format, blob, loadLazPerf, signal);
+  const stations = format === "e57" ? await findStations(blob, origin, signal) : [];
   const offset = origin.some((value) => value !== 0) ? origin : undefined;
 
   let source = makeSource(format, blob, 1, offset, loadLazPerf);
@@ -257,6 +275,7 @@ export async function decodePointCloud(
       bounds: { min: low, max: high },
       pointCount: count,
       sourcePointCount,
+      stations,
     };
   } finally {
     source.close();

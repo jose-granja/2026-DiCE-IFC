@@ -1226,6 +1226,29 @@ and are drawn as points. They are listed under the model list, in the Models tab
   enabled with only a cloud or a context model open; the section range comes
   from `scene-bounds.ts` (models ∪ clouds ∪ context), never from the federation
   bounds, which stay the models alone.
+- **An E57's photographs are places in the scene** (`lib/pointcloud/e57-images.ts`,
+  `PanoramaMarkers.tsx`, `PanoramaViewer.tsx`). The decoder reads `images2D`
+  from the XML (the package reads only `data3D`) into `stations`, positioned
+  like the points; a pin over each opens the photograph over the 3D view. The
+  picture is read from the file in a worker when opened. A spherical image
+  (`lib/viewer/panorama-sphere.ts`) is shown two ways: on its own three.js
+  sphere and canvas ("Photo"), or "Over the model" — `renderer.enterPanorama`
+  stands the model camera at the station, orbit controls off, and draws the
+  sphere round it last, without depth and faded by a slider, so the model
+  shows through and a click still picks the element under it. Anything else
+  that moves the camera (a fit, a viewpoint, the view cube) leaves the
+  panorama first (`leavePanorama`, which tells `onPanoramaExit`), and
+  "Back to model"/Esc restores the camera saved on entry. Its convention
+  (the middle column looks along the image frame's +y, azimuth falling to the
+  right) was fixed against real files' point colours and intensity, so do not
+  "correct" it to the spec's apparent reading without the same check. It is
+  anchored at the middle column: anchoring at the first one is the same for a
+  full 360° image but turns a partial band by half of what it lacks (60° for
+  a 240° band). Image poses written in their
+  scan's frame instead of the file's are detected per file (`photoFrame`).
+  Pinhole photographs are shown flat, grouped per scanner position: the files
+  seen record the camera relative to a turning scanner head, whose turn is only
+  in the image's name, so they cannot be stitched from standard fields.
 - **Not built:** streaming/LOD for clouds past the point budget, classification
   colouring, and units other than metres.
 

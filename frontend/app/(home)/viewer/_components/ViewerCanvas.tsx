@@ -14,6 +14,8 @@ import { isolationGhostKeys, useViewerStore } from "@/lib/viewer/store";
 import { hasAnySnapTarget } from "@/lib/viewer/tools";
 import MeasurementLabels from "./MeasurementLabels";
 import BcfMarkers from "./BcfMarkers";
+import PanoramaMarkers from "./PanoramaMarkers";
+import PanoramaViewer from "./PanoramaViewer";
 import GlobeGoogleLogo from "./GlobeGoogleLogo";
 import RealisticMaterials from "./RealisticMaterials";
 import { useSunPlaceSync } from "@/lib/viewer/use-sun-place";
@@ -827,6 +829,7 @@ export function ViewerCanvas() {
       <MeasurementLabels />
       <OrbitPivotMarker ready={ready} active={orbiting} />
       <BcfMarkers ready={ready} />
+      <PanoramaMarkers ready={ready} />
       <GlobeGoogleLogo />
       {/* Credits, bottom-right: the context model's, and Poly Haven's while
           realistic materials are on (their API terms ask for one). */}
@@ -861,6 +864,8 @@ export function ViewerCanvas() {
           }}
         />
       )}
+
+      <PanoramaViewer />
 
       <ViewCube
         ref={viewCubeRef}

@@ -14,6 +14,7 @@ import { defaultMode } from "@/lib/pointcloud/colour";
 import { suggestFrame } from "@/lib/pointcloud/place";
 import { loadPointCloud, type PointCloudLoad } from "@/lib/workers/pointcloud-client";
 
+import { usePanoramaStore } from "./panorama-store";
 import { DEFAULT_POINT_SIZE, usePointCloudStore, type PointCloudEntry } from "./pointcloud-store";
 
 const jobs = new Map<string, PointCloudLoad>();
@@ -67,6 +68,7 @@ export async function loadPointCloudFile(
     mode: "flat",
     size: preset.size ?? DEFAULT_POINT_SIZE,
     visible: preset.visible ?? true,
+    showPhotos: true,
   });
 
   const job = loadPointCloud(file, {
@@ -108,4 +110,5 @@ export function removePointCloud(id: string) {
   sources.delete(id);
   handles.delete(id);
   usePointCloudStore.getState().remove(id);
+  usePanoramaStore.getState().forgetCloud(id);
 }

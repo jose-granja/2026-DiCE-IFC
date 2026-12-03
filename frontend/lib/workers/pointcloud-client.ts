@@ -12,6 +12,7 @@
 import * as Comlink from "comlink";
 
 import type { DecodedPointCloud } from "@/lib/pointcloud/decode";
+import type { E57ImageBlob } from "@/lib/pointcloud/e57-images";
 import { DEFAULT_MAX_POINTS } from "@/lib/pointcloud/decode";
 import { pointCloudFormat } from "@/lib/pointcloud/formats";
 import type { PointCloudWorkerApi } from "./pointcloud.worker";
@@ -60,6 +61,30 @@ export function loadPointCloud(
 
   return {
     done: Promise.race([decoded, aborted]),
+    cancel: () => {
+      worker.terminate();
+      abort(new DOMException("Cancelled", "AbortError"));
+    },
+  };
+}
+
+/**
+ * Read one photograph out of a point-cloud file. A worker of its own, like a
+ * decode, so cancelling (closing the photo, moving to the next) stops the read.
+ */
+export function readPointCloudPhoto(file: File, image: E57ImageBlob): { done: Promise<Blob>; cancel: () => void } {
+  const worker = new Worker(new URL("./pointcloud.worker.ts", import.meta.url), { type: "module" });
+  const api = Comlink.wrap<PointCloudWorkerApi>(worker);
+  let abort!: (reason: unknown) => void;
+  const aborted = new Promise<never>((_, reject) => {
+    abort = reject;
+  });
+  const read = api.readPhoto(file, image).finally(() => {
+    api[Comlink.releaseProxy]();
+    worker.terminate();
+  });
+  return {
+    done: Promise.race([read, aborted]),
     cancel: () => {
       worker.terminate();
       abort(new DOMException("Cancelled", "AbortError"));

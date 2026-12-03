@@ -15,6 +15,7 @@
 import * as Comlink from "comlink";
 
 import { decodePointCloud, type DecodedPointCloud } from "@/lib/pointcloud/decode";
+import { readE57Image, type E57ImageBlob } from "@/lib/pointcloud/e57-images";
 import type { PointCloudFormat } from "@/lib/pointcloud/formats";
 
 export const pointCloudApi = {
@@ -29,6 +30,11 @@ export const pointCloudApi = {
       (buffer): buffer is ArrayBuffer => buffer instanceof ArrayBuffer,
     );
     return Comlink.transfer(cloud, buffers);
+  },
+
+  /** One photograph out of an E57, as an image `Blob`; see `e57-images.ts`. */
+  readPhoto(file: Blob, image: E57ImageBlob): Promise<Blob> {
+    return readE57Image(file, image);
   },
 };
 

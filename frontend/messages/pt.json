@@ -520,7 +520,38 @@
         "no-model": "Não há nenhum modelo carregado onde a colocar, por isso é desenhada na origem."
       },
       "edgeShading": "Sombreamento de arestas",
-      "edgeShadingHint": "Escurece cada salto de profundidade e contorna a nuvem (eye-dome lighting), para que um levantamento sem normais se leia como uma forma."
+      "edgeShadingHint": "Escurece cada salto de profundidade e contorna a nuvem (eye-dome lighting), para que um levantamento sem normais se leia como uma forma.",
+      "photos": "{count, plural, one {# local com fotografias} other {# locais com fotografias}}",
+      "showPhotos": "Mostrar os locais das fotografias na vista 3D",
+      "panorama": "360°",
+      "photoCount": "{count, plural, one {# fotografia} other {# fotografias}}"
+    },
+    "panorama": {
+      "location": "Local {number}",
+      "open": "Abrir a fotografia tirada em {name}",
+      "dialog": "Fotografia tirada em {name}",
+      "back": "Voltar ao modelo",
+      "previousLocation": "Anterior",
+      "nextLocation": "Seguinte",
+      "locationCount": "{index} de {count}",
+      "previousPhoto": "Fotografia anterior",
+      "nextPhoto": "Fotografia seguinte",
+      "photoCount": "Fotografia {index} de {count}",
+      "loading": "A abrir a fotografia…",
+      "failed": "Não foi possível abrir esta fotografia: {error}",
+      "decodeFailed": "o navegador não conseguiu descodificar a imagem.",
+      "noFile": "o ficheiro de onde veio já não está aberto.",
+      "hint": "Arraste para olhar em volta · role para aproximar · Esc para voltar ao modelo",
+      "flatHint": "Esc para voltar ao modelo",
+      "sphereLabel": "Fotografia 360° tirada em {name}. Use as setas para olhar em volta e + ou − para aproximar.",
+      "modeLabel": "Como mostrar a fotografia",
+      "modePhoto": "Fotografia",
+      "modeOverlay": "Sobre o modelo",
+      "fade": "Fotografia sobre o modelo",
+      "fadeModel": "Modelo",
+      "fadePhoto": "Fotografia",
+      "overlayHint": "Arraste para olhar em volta · role para aproximar · clique num elemento para o selecionar · Esc para voltar",
+      "overlayLabel": "Fotografia 360° tirada em {name}, sobre o modelo. Use as setas para olhar em volta e + ou − para aproximar."
     },
     "sectionPanel": {
       "axes": {

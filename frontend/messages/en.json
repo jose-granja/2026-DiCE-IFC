@@ -520,7 +520,38 @@
         "no-model": "No model loaded to place this against, so it is drawn at the origin."
       },
       "edgeShading": "Edge shading",
-      "edgeShadingHint": "Darkens each step in depth and outlines the cloud (eye-dome lighting), so a scan without normals reads as a shape."
+      "edgeShadingHint": "Darkens each step in depth and outlines the cloud (eye-dome lighting), so a scan without normals reads as a shape.",
+      "photos": "{count, plural, one {# photo location} other {# photo locations}}",
+      "showPhotos": "Show photo locations in the 3D view",
+      "panorama": "360°",
+      "photoCount": "{count, plural, one {# photo} other {# photos}}"
+    },
+    "panorama": {
+      "location": "Location {number}",
+      "open": "Open the photo taken at {name}",
+      "dialog": "Photo taken at {name}",
+      "back": "Back to model",
+      "previousLocation": "Previous",
+      "nextLocation": "Next",
+      "locationCount": "{index} of {count}",
+      "previousPhoto": "Previous photo",
+      "nextPhoto": "Next photo",
+      "photoCount": "Photo {index} of {count}",
+      "loading": "Opening the photo…",
+      "failed": "This photo could not be opened: {error}",
+      "decodeFailed": "the browser could not decode the picture.",
+      "noFile": "the file it came from is no longer open.",
+      "hint": "Drag to look around · scroll to zoom · Esc to go back to the model",
+      "flatHint": "Esc to go back to the model",
+      "sphereLabel": "360° photo taken at {name}. Use the arrow keys to look around and + or − to zoom.",
+      "modeLabel": "How to show the photo",
+      "modePhoto": "Photo",
+      "modeOverlay": "Over the model",
+      "fade": "Photo over the model",
+      "fadeModel": "Model",
+      "fadePhoto": "Photo",
+      "overlayHint": "Drag to look around · scroll to zoom · click an element to select it · Esc to go back",
+      "overlayLabel": "360° photo taken at {name}, over the model. Use the arrow keys to look around and + or − to zoom."
     },
     "sectionPanel": {
       "axes": {

@@ -38,6 +38,8 @@ export type PointCloudEntry = {
   /** Point size in pixels. */
   size: number;
   visible: boolean;
+  /** Whether markers show where the file's photographs were taken. */
+  showPhotos: boolean;
 };
 
 type PointCloudState = {
