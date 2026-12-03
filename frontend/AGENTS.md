@@ -1192,6 +1192,17 @@ and are drawn as points. They are listed under the model list, in the Models tab
   loads a build served from `public/laz-perf/` instead — bundled by
   `scripts/copy-cesium-assets.mts`, which `prebuild`/`predev` run. A LAZ that
   will not open on a fresh checkout usually means that script has not run.
+- **E57 is read by our own source too** (`lib/pointcloud/e57-source.ts`). The
+  package decodes each DataPacket's bytestreams from bit 0, but libE57-based
+  writers (Leica among them) cut one continuous bitstream into packets by bytes,
+  so a 30-bit value runs on into the next packet: read per packet, a Leica
+  station comes out as noise ±500 m wide, or does not open. Ours keeps a buffer
+  per bytestream across packets and stops at each section's end; the header and
+  XML parsers, the pose/origin-offset placement and the file-global stride
+  phase are the package's. It drops records with `cartesianInvalidState = 2`
+  (no return), which the package keeps at the scanner's origin — a fifth of
+  `parking-lot-updated.e57`, piled on each station. `e57-fixture.ts` writes such
+  multi-packet scans.
 - **Edge shading (eye-dome lighting) is on by default**, as on ifclite.com, and
   points start at 4 px. A scan has no normals to light, so `point-edl.ts` shades
   by depth instead (Potree's formula): the clouds are drawn alone into an
@@ -1215,6 +1226,29 @@ and are drawn as points. They are listed under the model list, in the Models tab
   enabled with only a cloud or a context model open; the section range comes
   from `scene-bounds.ts` (models ∪ clouds ∪ context), never from the federation
   bounds, which stay the models alone.
+- **An E57's photographs are places in the scene** (`lib/pointcloud/e57-images.ts`,
+  `PanoramaMarkers.tsx`, `PanoramaViewer.tsx`). The decoder reads `images2D`
+  from the XML (the package reads only `data3D`) into `stations`, positioned
+  like the points; a pin over each opens the photograph over the 3D view. The
+  picture is read from the file in a worker when opened. A spherical image
+  (`lib/viewer/panorama-sphere.ts`) is shown two ways: on its own three.js
+  sphere and canvas ("Photo"), or "Over the model" — `renderer.enterPanorama`
+  stands the model camera at the station, orbit controls off, and draws the
+  sphere round it last, without depth and faded by a slider, so the model
+  shows through and a click still picks the element under it. Anything else
+  that moves the camera (a fit, a viewpoint, the view cube) leaves the
+  panorama first (`leavePanorama`, which tells `onPanoramaExit`), and
+  "Back to model"/Esc restores the camera saved on entry. Its convention
+  (the middle column looks along the image frame's +y, azimuth falling to the
+  right) was fixed against real files' point colours and intensity, so do not
+  "correct" it to the spec's apparent reading without the same check. It is
+  anchored at the middle column: anchoring at the first one is the same for a
+  full 360° image but turns a partial band by half of what it lacks (60° for
+  a 240° band). Image poses written in their
+  scan's frame instead of the file's are detected per file (`photoFrame`).
+  Pinhole photographs are shown flat, grouped per scanner position: the files
+  seen record the camera relative to a turning scanner head, whose turn is only
+  in the image's name, so they cannot be stitched from standard fields.
 - **Not built:** streaming/LOD for clouds past the point budget, classification
   colouring, and units other than metres.
 

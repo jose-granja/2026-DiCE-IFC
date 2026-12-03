@@ -107,3 +107,47 @@ describe("E57 survey coordinates", () => {
     await expect(prepareE57(new Blob([bytes]), controller.signal)).rejects.toThrow();
   });
 });
+
+describe("E57 bit-packed scans across packets", () => {
+  it("carries a record's bits from one packet into the next", async () => {
+    // 1000 30-bit X values in 7 packets: 536 bytes each, 142.9 records, so
+    // every packet after the first starts part-way through a record.
+    const count = 1000;
+    const points = Array.from({ length: count }, (_, i): [number, number, number] =>
+      [i * 0.0123 - 5, 3.5 + Math.sin(i), -1.75 + i * 0.001]);
+    const colours = points.map((_, i): [number, number, number] => [i % 256, (i * 7) % 256, 255 - (i % 256)]);
+    const intensities = points.map((_, i) => (i % 100) / 99);
+    const invalid = points.map((_, i) => (i % 10 === 3 ? 2 : i % 3 === 0 ? 1 : 0));
+    const cloud = await decodePointCloud(new Blob([e57Fixture([{
+      points, colours, intensities, invalid, packed: { bits: 30, scale: 1e-6, packets: 7 },
+    }])]), "e57");
+
+    const kept = points.map((_, i) => i).filter((i) => invalid[i] !== 2);
+    expect(cloud.sourcePointCount).toBe(count);
+    expect(cloud.pointCount).toBe(kept.length);
+    kept.forEach((source, index) => {
+      const decoded = point(cloud, index);
+      for (let axis = 0; axis < 3; axis += 1) expect(decoded[axis]).toBeCloseTo(points[source][axis], 5);
+      expect(Array.from(cloud.colours!.subarray(index * 3, index * 3 + 3))).toEqual(colours[source]);
+      expect(cloud.intensities![index]).toBe(Math.round((Math.round(intensities[source] * 32767) / 32767) * 65535));
+    });
+  });
+
+  it("phases thinning on the whole file and applies each pose once", async () => {
+    const points = Array.from({ length: 50 }, (_, i): [number, number, number] => [i * 0.5, 0, 0]);
+    const packed = { bits: 24, scale: 1e-3, packets: 3 };
+    const cloud = await decodePointCloud(new Blob([e57Fixture([
+      { points, packed, translation: [100_000, 200_000, 50] },
+      // An invalid record where thinning keeps one is dropped without shifting the rest.
+      { points, packed, translation: [100_100, 200_000, 50], invalid: points.map((_, i) => (i === 5 ? 2 : 0)) },
+    ])]), "e57", { maxPoints: 20 });
+    expect(cloud.sourcePointCount).toBe(100);
+    const xs = Array.from({ length: cloud.pointCount }, (_, i) => point(cloud, i)[0]);
+    const expected = [
+      ...Array.from({ length: 10 }, (_, k) => 100_000 + k * 2.5),
+      ...Array.from({ length: 10 }, (_, k) => 100_100 + k * 2.5).filter((x) => x !== 100_102.5),
+    ];
+    expect(xs.length).toBe(expected.length);
+    xs.forEach((x, i) => expect(x).toBeCloseTo(expected[i], 4));
+  });
+});
