@@ -1033,6 +1033,27 @@ export type ScreenPoint = { x: number; y: number; visible: boolean };
 
 type ViewerCamera = THREE.PerspectiveCamera | THREE.OrthographicCamera;
 
+/** See `ViewerRenderer.getPathTraceSources`. Colours are linear RGB. */
+export type PathTraceSources = {
+  camera: ViewerCamera;
+  controls: OrbitControls<THREE.Camera>;
+  batches: Array<{
+    mesh: THREE.Mesh;
+    /** Drawn see-through (glass); its opacity is the colours' alpha. */
+    transparent: boolean;
+    /** The model's own texture, once decoded. */
+    map: THREE.Texture | null;
+  }>;
+  /** `direction` points towards the sun; `strength` is 0 once it has set. */
+  sun: { direction: Vec3; colour: [number, number, number]; strength: number };
+  sky: [number, number, number];
+  ground: [number, number, number];
+  skyStrength: number;
+  background: string;
+  /** Whether section planes cut the raster view (the trace does not). */
+  sectioned: boolean;
+};
+
 export type ViewerCameraState = {
   position: Vec3;
   target: Vec3;
@@ -1843,6 +1864,45 @@ export class ViewerRenderer {
 
   getLighting(): LightingOptions {
     return { ...this.lighting };
+  }
+
+  /**
+   * What the path-traced Render (`lib/viewer/path-trace/`) traces, read on
+   * every one of its frames: the model batches as drawn — their geometry by
+   * reference, so hiding an element (a rebuilt index) and a lens's or the
+   * selection's colours (the shared colour attribute) reach it with no copy —
+   * the camera and its controls, the sun and the sky of the light conditions.
+   * Ghosts, edges, overlays, point clouds, the context model and the globe are
+   * left out, and section planes are only reported: a ray is not clipped.
+   */
+  getPathTraceSources(): PathTraceSources {
+    const batches: PathTraceSources["batches"] = [];
+    for (const model of this.models.values()) {
+      for (const batch of model.batches) {
+        batches.push({
+          mesh: batch.mesh,
+          transparent: batch.transparent,
+          map: batch.ownTexture ? batch.fillMaterial.map : null,
+        });
+      }
+    }
+    const rig = LIGHT_RIGS[this.lighting.preset] ?? LIGHT_RIGS[DEFAULT_LIGHT_PRESET];
+    const daylight = Math.min(1, Math.max(0, this.lighting.sunElevation / 3));
+    return {
+      camera: this.camera,
+      controls: this.controls,
+      batches,
+      sun: {
+        direction: this.sunDir.toArray() as Vec3,
+        colour: rig.sun.colour,
+        strength: rig.sun.intensity * daylight * this.lightIntensityScale,
+      },
+      sky: rig.sky,
+      ground: rig.ground,
+      skyStrength: (rig.hemisphere + rig.ambient) * this.lightIntensityScale,
+      background: this.backgroundColour,
+      sectioned: this.clipPlanes.length > 0,
+    };
   }
 
   private applyLighting() {

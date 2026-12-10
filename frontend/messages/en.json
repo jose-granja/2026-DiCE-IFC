@@ -702,7 +702,96 @@
       "realisticFailed": "The texture library could not be read. The model keeps its own colours.",
       "realisticReliefMaps": "relief and roughness maps from the library",
       "realisticReliefEstimated": "relief and roughness estimated from the photograph (the library's maps could not be read)",
-      "realisticUnavailable": "This server has no texture library installed, so the model keeps its own colours."
+      "realisticUnavailable": "This server has no texture library installed, so the model keeps its own colours.",
+      "renderHeading": "Render",
+      "renderToggle": "Path-traced render",
+      "renderHint": "Path-traces the model on this device with MuTracer, as ifclite.com's Render does: a quick preview while the camera moves, then a clean image once it stops. Sections, point clouds and the GIS context are not traced. Nothing is sent.",
+      "renderStatus": {
+        "starting": "Starting the path tracer…",
+        "preparing": "Preparing the scene…",
+        "compiling": "Compiling shaders…",
+        "previewing": "Preview — stop moving to refine",
+        "converging": "Rendering… {samples} of {max} samples",
+        "denoising": "Denoising…",
+        "finished": "Finished: {samples} samples",
+        "error": "The path tracer stopped: {error}"
+      },
+      "renderBackend": "On {backend}",
+      "renderSectioned": "Section planes cut the raster view only: Render shows the whole model.",
+      "renderFocusMissed": "Nothing there to focus on: click on the model.",
+      "renderSettings": {
+        "savePng": "Save PNG",
+        "reset": "Reset",
+        "saveFailed": "The image could not be saved.",
+        "qualityHeading": "Quality",
+        "qualityLabel": "Quality",
+        "quality": {
+          "draft": "Draft",
+          "standard": "Standard",
+          "high": "High",
+          "final": "Final"
+        },
+        "imageHeading": "Image",
+        "toneMappingLabel": "Tone mapping",
+        "toneMapping": {
+          "agx": "AgX",
+          "aces": "ACES",
+          "reinhard": "Reinhard",
+          "linear": "Linear"
+        },
+        "exposureLabel": "Exposure",
+        "contrastLabel": "Contrast",
+        "saturationLabel": "Saturation",
+        "temperatureLabel": "White balance",
+        "vignetteLabel": "Vignette",
+        "bloomLabel": "Bloom",
+        "environmentHeading": "Environment",
+        "environmentLabel": "Light from",
+        "environment": {
+          "lighting": "Lighting's sky",
+          "hdri": "HDRI image"
+        },
+        "hdriNone": "No image opened",
+        "hdriOpen": "Open .hdr",
+        "hdriOpening": "Opening…",
+        "hdriRemove": "Remove the HDRI",
+        "hdriTooLarge": "That HDRI is too large to open here.",
+        "hdriUnreadable": "That file is not a Radiance .hdr image.",
+        "environmentRotationLabel": "Rotation",
+        "environmentStrengthLabel": "Strength",
+        "environmentHint": "An HDRI is read on this device and not saved; it is gone when the page reloads.",
+        "sunHeading": "Sun",
+        "sunLabel": "Sun",
+        "sun": {
+          "lighting": "As in Lighting",
+          "manual": "Set here",
+          "off": "Off"
+        },
+        "sunAzimuthLabel": "Direction",
+        "sunElevationLabel": "Height",
+        "sunStrengthLabel": "Strength",
+        "sceneHeading": "Scene",
+        "backgroundLabel": "Background",
+        "background": {
+          "viewer": "Viewer colour",
+          "environment": "Sky or HDRI",
+          "transparent": "Transparent"
+        },
+        "groundLabel": "Shadow on the ground",
+        "cameraHeading": "Camera",
+        "depthOfFieldLabel": "Depth of field",
+        "depthOfFieldOrthographic": "Depth of field needs the perspective camera.",
+        "fStopLabel": "Aperture",
+        "focusLabel": "Focus on",
+        "focus": {
+          "target": "Orbit target",
+          "manual": "A distance"
+        },
+        "focusDistanceLabel": "Distance",
+        "focusPick": "Pick focus on the model",
+        "focusPicking": "Click on the model… (Esc cancels)",
+        "qualityHint": "{samples} samples, {bounces} light bounces"
+      }
     },
     "filterPanel": {
       "dimensions": {

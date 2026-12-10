@@ -1655,6 +1655,42 @@ Display → Lighting. The rigs are in `lib/viewer/lighting.ts`; the renderer's
     ridge (no test hook reaches the renderer); 3D Tiles casting is untested
     end to end: their occluder's ray-picks take minutes headless.
 
+## 8c-sexies. Render (path tracing)
+
+Display → Render path-traces the scene, as ifclite.com's Render mode does, with
+the same library: MuTracer (`@meimu/mutracer`, MIT). Our own code
+(`lib/viewer/path-trace/`, `PathTraceView.tsx`), not a port of theirs: their
+Render is built on their WebGPU renderer, ours on MuTracer's three.js adapter.
+
+- **WebGPU first, WebGL 2 fallback** (ADR 001): MuTracer picks; the status line
+  says which. OIDN denoises on WebGPU, MuTracer's JNLM filter on WebGL.
+- **A proxy scene, not the viewer's.** One mesh per model batch sharing the
+  batch's `BufferGeometry` (no copy), with a plain standard material: edge lines
+  and triplanar textures are shader patches a tracer cannot run. `THREESync`
+  follows the shared index (hide/isolate) and colour attribute (lens,
+  selection); a sync before it keeps membership, visibility, placement, sun,
+  sky and backdrop in step on every tick (`getPathTraceSources`).
+  Ghosts, clouds, context, globe and overlays are not traced; section planes
+  are reported, not applied.
+- **A new camera object is a new session.** `THREESync` binds one camera, so a
+  projection switch restarts (`restart` → `PathTraceView`'s generation).
+- **The OIDN weights are this origin's** `/mutracer/oidn/`, copied by
+  `copy-cesium-assets.mts` and named with `weightsBaseUrl`. Without it MuTracer
+  falls back to jsDelivr, which §1 forbids; explicit URLs never fall back.
+- **Off on every visit, not saved, off when the viewer unmounts**: it keeps
+  the GPU busy. Loaded with a dynamic import only when switched on.
+- **Its settings are ifclite's set, in our own words** (`settings.ts`,
+  `RenderSettings.tsx`, under the switch): quality (samples and bounces),
+  grading (tone mapping, EV, contrast, saturation, white balance, vignette,
+  bloom), environment (the light conditions' sky or an opened `.hdr`), sun
+  (Lighting's, its own, or off), background (viewer colour, the environment,
+  transparent), the shadow ground, depth of field with a focus picked on the
+  model, and Save PNG. Grading goes to `engine.display` and keeps the samples;
+  anything else restarts the trace. Kept in `localStorage`
+  (`dice-ifc.render-settings`, read through `readRenderSettings`, loaded after
+  mount); an HDRI is read locally and never saved. The lens is written by a
+  sync **after** `THREESync`, which rewrites the camera on every tick.
+
 ## 8d. Notices, attribution and disclaimers
 
 `/about` is where credits, licences and disclaimers live; `/privacy` is where data

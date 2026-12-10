@@ -47,6 +47,7 @@
     "@ifc-lite/renderer": "^6.5.0",
     "@ifc-lite/spatial": "^1.15.0",
     "@ifc-lite/wasm": "^10.6.1",
+    "@meimu/mutracer": "0.4.0",
     "@sqlite.org/sqlite-wasm": "^3.53.4-build1",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.102.8",
