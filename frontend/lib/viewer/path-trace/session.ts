@@ -12,13 +12,19 @@
  *
  * A scene of its own, not the viewer's: one proxy mesh per model batch,
  * sharing the batch's `BufferGeometry` (nothing copied), with a plain
- * standard material in place of the viewer's patched one (edge lines and
- * triplanar textures are shader code the tracer cannot run). MuTracer's
- * three.js adapter (`THREESync`) converts it and follows edits: a rebuilt
- * index (hiding, isolating) and the colour attribute (lens, selection) are
- * picked up from the shared geometry. `ProxySync` runs first on every tick and
- * keeps the proxies' membership, visibility and placement in step with the
- * viewer, and the sun, sky, backdrop and exposure with the display settings.
+ * standard material in place of the viewer's patched one (edge lines are
+ * shader code the tracer cannot run). MuTracer's three.js adapter
+ * (`THREESync`) converts it and follows edits: a rebuilt index (hiding,
+ * isolating) and the colour attribute (lens, selection) are picked up from the
+ * shared geometry. A sync runs first on every tick and keeps the proxies'
+ * membership, visibility and placement in step with the viewer, and the sun,
+ * sky and backdrop with the display and Render settings.
+ *
+ * A batch that draws a texture — realistic materials, or the model's own —
+ * gets a geometry of its own instead, sharing the positions and normals but
+ * with texture coordinates, a colour per vertex and its triangles grouped by
+ * texture, each group an ordinary textured material (`textured.ts`). It is
+ * rebuilt only when what it was made from changes.
  *
  * Nothing crosses the network: the geometry stays on this machine's GPU, and
  * the denoiser's weights are this origin's `/mutracer/oidn/` (copied there by
@@ -34,6 +40,7 @@ import { sunDirection } from "../lighting";
 import { renderGrading, renderLens, renderQuality, type RenderSettings } from "./settings";
 import type { RenderHdri } from "./settings-store";
 import { meanAlpha, skyPixels } from "./sky";
+import { boxUvs, groupTriangles, OWN_TEXTURE_LAYER, reliefPixels, tintColours, type TriangleGroup } from "./textured";
 import type { PathTraceBackend, PathTraceStatus } from "./store";
 
 /** Where `copy-cesium-assets.mts` puts OIDN's weights. Explicit, so MuTracer never asks its CDN. */
@@ -79,6 +86,55 @@ class CallbackSync extends Sync {
   }
 }
 
+type Batch = PathTraceSources["batches"][number];
+type Surfaces = PathTraceSources["surfaces"];
+
+/** A proxy and what it is drawn with. */
+type Proxy = {
+  mesh: THREE.Mesh;
+  /** The batch's colours, untextured. */
+  plain: THREE.MeshStandardMaterial;
+  /** The same with the model's own image, while the batch has one. */
+  own: THREE.MeshStandardMaterial | null;
+  /** The textured geometry, while the batch draws a texture; else the batch's own is shared. */
+  textured: { geometry: THREE.BufferGeometry; groups: TriangleGroup[]; layerCount: number } | null;
+  /** What `textured` was built from, to rebuild only on a change. */
+  inputs: unknown[];
+};
+
+function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+function sameArray(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** A canvas holding RGBA rows, top row first: MuTracer's WebGL path reads canvases, not data, for material maps. */
+function canvasTexture(
+  pixels: ArrayLike<number>,
+  size: number,
+  colorSpace: THREE.ColorSpace,
+  repeat: THREE.Vector2,
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const image = new ImageData(size, size);
+  image.data.set(pixels as ArrayLike<number>);
+  canvas.getContext("2d")!.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  // As the viewer's array: the first row at v = 0.
+  texture.flipY = false;
+  texture.colorSpace = colorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  // `boxUvs` are in metres; a tile covers `scale` of them.
+  texture.repeat.set(1 / Math.max(repeat.x, 1e-3), 1 / Math.max(repeat.y, 1e-3));
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Whether the object and every ancestor are visible. */
 function shown(object: THREE.Object3D): boolean {
   for (let at: THREE.Object3D | null = object; at; at = at.parent) {
@@ -97,7 +153,10 @@ export class PathTraceSession {
 
   private scene = new THREE.Scene();
   private sun = new THREE.DirectionalLight();
-  private proxies = new Map<THREE.Mesh, THREE.Mesh>();
+  private proxies = new Map<THREE.Mesh, Proxy>();
+  /** One material per realistic-material layer, made from `layerSource`. */
+  private layerMaterials: THREE.MeshStandardMaterial[] = [];
+  private layerSource: THREE.DataArrayTexture | null = null;
   private camera: PathTraceSources["camera"] | null = null;
   private sky: THREE.DataTexture | null = null;
   private skyKey = "";
@@ -205,35 +264,48 @@ export class PathTraceSession {
       return;
     }
 
+    this.applyLayers(sources.surfaces);
     const live = new Set<THREE.Mesh>();
     for (const batch of sources.batches) {
       const source = batch.mesh;
       live.add(source);
       let proxy = this.proxies.get(source);
       if (!proxy) {
-        proxy = new THREE.Mesh(source.geometry, this.material(batch));
-        proxy.matrixAutoUpdate = false;
+        const plain = this.material(batch);
+        const mesh = new THREE.Mesh(source.geometry, plain);
+        mesh.matrixAutoUpdate = false;
+        proxy = { mesh, plain, own: null, textured: null, inputs: [] };
         this.proxies.set(source, proxy);
-        this.scene.add(proxy);
+        this.scene.add(mesh);
       }
-      const material = proxy.material as THREE.MeshStandardMaterial;
-      // The model's own image is decoded after its batch is drawn.
-      if (material.map !== batch.map) {
-        material.map = batch.map;
-        material.needsUpdate = true;
+      // Whatever the textured geometry is made of: the index (hiding), the
+      // colours (lens, selection), the layers, the own image (decoded after
+      // the batch is first drawn) and the library's layers.
+      const geometry = source.geometry;
+      const index = geometry.index;
+      const inputs = [
+        index,
+        index?.version,
+        (geometry.getAttribute("color") as THREE.BufferAttribute | undefined)?.version,
+        (geometry.getAttribute("aSurfaceLayer") as THREE.BufferAttribute | undefined)?.version,
+        batch.map,
+        this.layerSource,
+      ];
+      if (!sameInputs(inputs, proxy.inputs)) {
+        proxy.inputs = inputs;
+        this.texture(proxy, batch, sources.surfaces);
       }
-      if (proxy.geometry !== source.geometry) proxy.geometry = source.geometry;
-      const index = source.geometry.index;
-      proxy.visible = shown(source) && (index ? index.count > 0 : true);
-      if (!proxy.matrix.equals(source.matrixWorld)) {
-        proxy.matrix.copy(source.matrixWorld);
-        proxy.matrixWorldNeedsUpdate = true;
+      const mesh = proxy.mesh;
+      mesh.visible = shown(source) && (index ? index.count > 0 : true);
+      if (!mesh.matrix.equals(source.matrixWorld)) {
+        mesh.matrix.copy(source.matrixWorld);
+        mesh.matrixWorldNeedsUpdate = true;
       }
     }
     for (const [source, proxy] of this.proxies) {
       if (live.has(source)) continue;
-      this.scene.remove(proxy);
-      (proxy.material as THREE.Material).dispose();
+      this.scene.remove(proxy.mesh);
+      this.disposeProxy(proxy);
       this.proxies.delete(source);
     }
 
@@ -318,11 +390,11 @@ export class PathTraceSession {
   private placeGround(on: boolean) {
     this.bounds.makeEmpty();
     if (on) {
-      for (const proxy of this.proxies.values()) {
-        if (!proxy.visible) continue;
-        const geometry = proxy.geometry;
+      for (const { mesh } of this.proxies.values()) {
+        if (!mesh.visible) continue;
+        const geometry = mesh.geometry;
         if (!geometry.boundingBox) geometry.computeBoundingBox();
-        this.box.copy(geometry.boundingBox!).applyMatrix4(proxy.matrix);
+        this.box.copy(geometry.boundingBox!).applyMatrix4(mesh.matrix);
         this.bounds.union(this.box);
       }
     }
@@ -363,8 +435,174 @@ export class PathTraceSession {
     return this.engine.display.toBlob(this.loop.final, { type: "image/png" });
   }
 
+  /**
+   * One material per realistic-material layer, while realistic materials are
+   * on: the photograph, its normal map and its roughness, tiled at the
+   * texture's real size. Made again only when the viewer's layers change.
+   */
+  private applyLayers(surfaces: Surfaces) {
+    const source = surfaces.on ? surfaces.maps : null;
+    if (source === this.layerSource) return;
+    this.disposeLayers();
+    this.layerSource = source;
+    if (!source) return;
+    const colour = source.image as { data: Uint8Array; width: number; depth: number };
+    const relief = surfaces.detail.image as { data: Uint8Array; width: number; depth: number };
+    const size = colour.width;
+    const reliefSize = relief.width;
+    // The empty array (realistic materials on, nothing chosen yet) is 1 × 1.
+    if (size <= 1 || !colour.data) return;
+    const layers = Math.min(colour.depth, surfaces.scale.length);
+    for (let layer = 0; layer < layers; layer += 1) {
+      const tile = surfaces.scale[layer];
+      const pixels = colour.data.subarray(layer * size * size * 4, (layer + 1) * size * size * 4);
+      const material = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        metalness: 0,
+        roughness: 1,
+        side: THREE.DoubleSide,
+        map: canvasTexture(pixels, size, THREE.SRGBColorSpace, tile),
+      });
+      if (relief.data && reliefSize > 1 && layer < relief.depth) {
+        const detail = relief.data.subarray(
+          layer * reliefSize * reliefSize * 4,
+          (layer + 1) * reliefSize * reliefSize * 4,
+        );
+        const maps = reliefPixels(detail);
+        material.normalMap = canvasTexture(maps.normal, reliefSize, THREE.NoColorSpace, tile);
+        material.roughnessMap = canvasTexture(maps.roughness, reliefSize, THREE.NoColorSpace, tile);
+      } else {
+        material.roughness = 0.9;
+      }
+      this.layerMaterials.push(material);
+    }
+  }
+
+  private disposeLayers() {
+    for (const material of this.layerMaterials) {
+      material.map?.dispose();
+      material.normalMap?.dispose();
+      material.roughnessMap?.dispose();
+      material.dispose();
+    }
+    this.layerMaterials = [];
+  }
+
+  /**
+   * The proxy's geometry and materials for what its batch draws now: the
+   * batch's own geometry and its plain material when nothing is textured,
+   * else a textured geometry. When only the colours changed (a selection
+   * elsewhere repaints every batch), the colours are written into the
+   * geometry already traced, so the tracer does not rebuild its structures.
+   */
+  private texture(proxy: Proxy, batch: Batch, surfaces: Surfaces) {
+    const source = batch.mesh.geometry;
+    const position = source.getAttribute("position");
+    const colours = source.getAttribute("color");
+    const layerAttribute = source.getAttribute("aSurfaceLayer");
+    const uv = source.getAttribute("uv");
+    const ownImage = batch.map && uv ? batch.map : null;
+    const layerCount = batch.transparent ? 0 : this.layerMaterials.length;
+    const layers = layerAttribute?.array as ArrayLike<number> | undefined;
+    const vertexCount = position?.count ?? 0;
+
+    if (ownImage && proxy.own?.map !== ownImage) {
+      proxy.own?.dispose();
+      proxy.own = proxy.plain.clone();
+      proxy.own.map = ownImage;
+    } else if (!ownImage && proxy.own) {
+      proxy.own.dispose();
+      proxy.own = null;
+    }
+
+    let draws = false;
+    if (layers && colours && vertexCount > 0) {
+      for (let i = 0; i < layers.length && !draws; i += 1) {
+        const layer = Math.round(layers[i]);
+        draws = (layer === OWN_TEXTURE_LAYER && ownImage !== null) || (layer > 0 && layer <= layerCount);
+      }
+    }
+    if (!draws) {
+      this.untexture(proxy);
+      proxy.mesh.geometry = source;
+      proxy.mesh.material = proxy.plain;
+      return;
+    }
+
+    const index = source.index?.array as ArrayLike<number> | undefined;
+    const grouped = groupTriangles(index ?? null, layers!, vertexCount, layerCount);
+    const groups = grouped.groups;
+    const means = surfaces.mean.slice(0, layerCount).map((m) => [m.x, m.y, m.z] as const);
+    // The own layer draws plain colour while its image is not decoded yet.
+    const tint = tintColours(colours!.array as ArrayLike<number>, layers!, vertexCount, means, surfaces.pull, ownImage !== null);
+
+    const existing = proxy.textured;
+    if (
+      existing &&
+      existing.layerCount === layerCount &&
+      existing.groups.length === groups.length &&
+      existing.groups.every((g, i) => g.layer === groups[i].layer && g.start === groups[i].start && g.count === groups[i].count) &&
+      sameArray(existing.geometry.index!.array as Uint32Array, grouped.index)
+    ) {
+      const colour = existing.geometry.getAttribute("color") as THREE.BufferAttribute;
+      if (!sameArray(colour.array as Float32Array, tint)) {
+        (colour.array as Float32Array).set(tint);
+        colour.needsUpdate = true;
+      }
+      proxy.mesh.material = this.groupMaterials(proxy, groups);
+      return;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", position);
+    const normal = source.getAttribute("normal");
+    if (normal) geometry.setAttribute("normal", normal);
+    // The model's own image has its coordinates; library textures are projected.
+    const projected = layerCount > 0 && groups.some((g) => g.layer > 0);
+    geometry.setAttribute(
+      "uv",
+      ownImage && !projected ? uv! : new THREE.BufferAttribute(boxUvs(position.array as ArrayLike<number>, grouped.index, vertexCount), 2),
+    );
+    geometry.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+    geometry.setIndex(new THREE.BufferAttribute(grouped.index, 1));
+    groups.forEach((group, i) => geometry.addGroup(group.start, group.count, i));
+    if (!source.boundingBox) source.computeBoundingBox();
+    if (!source.boundingSphere) source.computeBoundingSphere();
+    geometry.boundingBox = source.boundingBox!.clone();
+    geometry.boundingSphere = source.boundingSphere!.clone();
+
+    this.untexture(proxy);
+    proxy.textured = { geometry, groups, layerCount };
+    proxy.mesh.geometry = geometry;
+    proxy.mesh.material = this.groupMaterials(proxy, groups);
+  }
+
+  /** A group's material: its library layer's, the own image's, or the plain one. */
+  private groupMaterials(proxy: Proxy, groups: TriangleGroup[]): THREE.Material[] {
+    return groups.map((group) =>
+      group.layer > 0
+        ? this.layerMaterials[group.layer - 1] ?? proxy.plain
+        : group.layer === OWN_TEXTURE_LAYER
+          ? proxy.own ?? proxy.plain
+          : proxy.plain,
+    );
+  }
+
+  /** Drop the textured geometry; the attributes it shares stay the batch's. */
+  private untexture(proxy: Proxy) {
+    if (!proxy.textured) return;
+    proxy.textured.geometry.dispose();
+    proxy.textured = null;
+  }
+
+  private disposeProxy(proxy: Proxy) {
+    this.untexture(proxy);
+    proxy.plain.dispose();
+    proxy.own?.dispose();
+  }
+
   /** A batch's material for the tracer: its colours, matte, or glass with its own opacity. */
-  private material(batch: PathTraceSources["batches"][number]): THREE.MeshStandardMaterial {
+  private material(batch: Batch): THREE.MeshStandardMaterial {
     const colours = batch.mesh.geometry.getAttribute("color");
     const opacity = batch.transparent && colours ? meanAlpha(colours.array as ArrayLike<number>) : 1;
     return new THREE.MeshStandardMaterial({
@@ -375,7 +613,6 @@ export class PathTraceSession {
       side: THREE.DoubleSide,
       transparent: batch.transparent,
       opacity,
-      map: batch.map,
     });
   }
 
@@ -387,8 +624,9 @@ export class PathTraceSession {
     this.loop?.dispose();
     this.threeSync?.dispose();
     this.engine.dispose();
-    for (const proxy of this.proxies.values()) (proxy.material as THREE.Material).dispose();
+    for (const proxy of this.proxies.values()) this.disposeProxy(proxy);
     this.proxies.clear();
+    this.disposeLayers();
     this.sky?.dispose();
     this.ground.geometry.dispose();
     (this.ground.material as THREE.Material).dispose();

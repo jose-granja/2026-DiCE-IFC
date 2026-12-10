@@ -1044,6 +1044,23 @@ export type PathTraceSources = {
     /** The model's own texture, once decoded. */
     map: THREE.Texture | null;
   }>;
+  /**
+   * Realistic materials, as the shader draws them: which layer each vertex
+   * draws is the batch's `aSurfaceLayer` (0 none, layer + 1, −1 its own texture).
+   */
+  surfaces: {
+    on: boolean;
+    /** Colour, sRGB, one layer each; replaced (a new object) whenever the layers change. */
+    maps: THREE.DataArrayTexture;
+    /** Relief: normal x, y, roughness, occlusion, linear. */
+    detail: THREE.DataArrayTexture;
+    /** Metres one tile covers, per layer. */
+    scale: readonly THREE.Vector2[];
+    /** Mean colour, linear RGB, per layer. */
+    mean: readonly THREE.Vector3[];
+    /** How far a texture's hue is pulled to the element's colour (`SURFACE_COLOUR_PULL`). */
+    pull: number;
+  };
   /** `direction` points towards the sun; `strength` is 0 once it has set. */
   sun: { direction: Vec3; colour: [number, number, number]; strength: number };
   sky: [number, number, number];
@@ -1886,6 +1903,15 @@ export class ViewerRenderer {
         });
       }
     }
+    const surface = this.surfaceUniforms;
+    const surfaces: PathTraceSources["surfaces"] = {
+      on: surface.uSurfaceOn.value > 0.5,
+      maps: surface.uSurfaceMaps.value,
+      detail: surface.uSurfaceDetail.value,
+      scale: surface.uSurfaceScale.value,
+      mean: surface.uSurfaceMean.value,
+      pull: SURFACE_COLOUR_PULL,
+    };
     const rig = LIGHT_RIGS[this.lighting.preset] ?? LIGHT_RIGS[DEFAULT_LIGHT_PRESET];
     const daylight = Math.min(1, Math.max(0, this.lighting.sunElevation / 3));
     return {
@@ -1902,6 +1928,7 @@ export class ViewerRenderer {
       skyStrength: (rig.hemisphere + rig.ambient) * this.lightIntensityScale,
       background: this.backgroundColour,
       sectioned: this.clipPlanes.length > 0,
+      surfaces,
     };
   }
 

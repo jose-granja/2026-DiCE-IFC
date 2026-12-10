@@ -1665,13 +1665,28 @@ Render is built on their WebGPU renderer, ours on MuTracer's three.js adapter.
 - **WebGPU first, WebGL 2 fallback** (ADR 001): MuTracer picks; the status line
   says which. OIDN denoises on WebGPU, MuTracer's JNLM filter on WebGL.
 - **A proxy scene, not the viewer's.** One mesh per model batch sharing the
-  batch's `BufferGeometry` (no copy), with a plain standard material: edge lines
-  and triplanar textures are shader patches a tracer cannot run. `THREESync`
+  batch's `BufferGeometry` (no copy), with a plain standard material: edge
+  lines are a shader patch a tracer cannot run. `THREESync`
   follows the shared index (hide/isolate) and colour attribute (lens,
   selection); a sync before it keeps membership, visibility, placement, sun,
   sky and backdrop in step on every tick (`getPathTraceSources`).
   Ghosts, clouds, context, globe and overlays are not traced; section planes
   are reported, not applied.
+- **Textures are traced through plain materials** (`textured.ts`). The
+  viewer draws library textures with a shader patch (a triplanar projection
+  out of one texture array); a batch that draws one, or its own image, gets a
+  geometry of its own instead: positions and normals shared, texture
+  coordinates projected per triangle as the shader projects them (in metres,
+  each layer's texture tiled by `repeat`), triangles grouped per texture, one
+  ordinary material each (colour, normal and roughness maps, from canvases:
+  MuTracer's WebGL path reads data-backed maps as zero). Each vertex's colour
+  is what the shader multiplies the photograph by, from the colour as stored,
+  so a textured wall is as light as a plain one beside it; the model's own
+  image is multiplied by white. Rebuilt only when the index, colours, layers,
+  own image or library change, and a repaint that moves no triangle between
+  groups (a selection elsewhere) only rewrites the colours, so the tracer
+  keeps its structures. A normal map's green is turned over: `boxUvs`' v runs
+  down the image.
 - **A new camera object is a new session.** `THREESync` binds one camera, so a
   projection switch restarts (`restart` → `PathTraceView`'s generation).
 - **The OIDN weights are this origin's** `/mutracer/oidn/`, copied by
