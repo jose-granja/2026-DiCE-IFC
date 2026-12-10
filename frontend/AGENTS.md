@@ -1186,8 +1186,8 @@ and are drawn as points. They are listed under the model list, in the Models tab
   user choose. A cloud that cannot be placed is drawn at the origin with a
   message, not hidden: a vanished cloud reads as a failed load.
 - **Z-up to Y-up happens once, in the decoder** (`render = (x, z, −y)`).
-- **E57 poses may omit an identity rotation or zero translation.** The 0.12
-  reader drops the entire pose unless both exist. `lib/pointcloud/e57.ts`
+- **E57 poses may omit an identity rotation or zero translation.** The
+  package's reader (still in 0.16) drops the entire pose unless both exist. `lib/pointcloud/e57.ts`
   supplies the missing identity component in a private Blob view, preserving
   binary offsets and the original file. Never add one translation to the whole
   cloud: each scan has its own pose. `open().bbox` is also a placeholder zero
@@ -1197,7 +1197,8 @@ and are drawn as points. They are listed under the model list, in the Models tab
 - **Only `lib/pointcloud/` may import `@ifc-lite/pointcloud`** (`eslint.config.mjs`).
   It is a scan decoder, not the IFC engine the adapter in §5 exists to swap.
 - **LAZ is read by our own source, not the package's.** The package finds its
-  WebAssembly through a Vite-only `?url` import Turbopack cannot build, so
+  WebAssembly through a Vite-only `?url` import Turbopack cannot build (still
+  so in 0.16), so
   `laz-perf` is stubbed for it (`next.config.ts`) and `lib/pointcloud/laz.ts`
   loads a build served from `public/laz-perf/` instead — bundled by
   `scripts/copy-cesium-assets.mts`, which `prebuild`/`predev` run. A LAZ that
@@ -1205,7 +1206,8 @@ and are drawn as points. They are listed under the model list, in the Models tab
 - **E57 is read by our own source too** (`lib/pointcloud/e57-source.ts`). The
   package decodes each DataPacket's bytestreams from bit 0, but libE57-based
   writers (Leica among them) cut one continuous bitstream into packets by bytes,
-  so a 30-bit value runs on into the next packet: read per packet, a Leica
+  so a 30-bit value runs on into the next packet (0.16 still decodes per
+  packet and keeps the no-return records): read per packet, a Leica
   station comes out as noise ±500 m wide, or does not open. Ours keeps a buffer
   per bytestream across packets and stops at each section's end; the header and
   XML parsers, the pose/origin-offset placement and the file-global stride
@@ -1437,12 +1439,15 @@ The **Compare** tab (`ComparePanel.tsx`, applied by the always-mounted
 revisions of a model, as on ifclite.com: A (base, older) and B (newer). The
 engine is ifclite's own, `@ifc-lite/diff`, called only from the adapter.
 
-- **Pinned to `0.11.0`, exactly**, because that release depends on
-  `@ifc-lite/wasm@10.6.2`, the one `@ifc-lite/geometry` already uses; every
-  later release pins a newer wasm and would ship a second 11 MB copy. Bump it
-  with the rest of the `@ifc-lite` family, not alone. Only `diffModels` and the
-  fingerprint builders are used, and they are plain JS — nothing calls
-  `initDiff`, so the package's own wasm build is never loaded.
+- **Pinned to `0.13.12`, exactly**, because that release depends on
+  `@ifc-lite/wasm@16.0.0`, the one `@ifc-lite/geometry` 10.1 uses; any other
+  release pins a different wasm and would ship a second 11 MB copy. Bump it
+  with the rest of the `@ifc-lite` family, not alone, and check
+  `npm ls @ifc-lite/wasm` shows one copy. Only `diffModels` and the
+  fingerprint builders are used. Since 0.13 they run in the package's own small
+  wasm build (`@ifc-lite/wasm/diff`, ~0.8 MB, inside that same package), so the
+  adapter `await`s `initDiff()` before fingerprinting or comparing; calling them
+  first throws "Initialize @ifc-lite/diff with await initDiff()".
 - **Each worker fingerprints its own model** (`getComparisonFingerprints`):
   every `placedProducts` element with a GlobalId, its data hash (attributes,
   property and quantity sets, type by name and class — never the type's

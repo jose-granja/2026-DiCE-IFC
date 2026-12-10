@@ -1,7 +1,7 @@
 /**
  * Compatibility for E57 poses with an omitted identity component.
  *
- * @ifc-lite/pointcloud 0.12 discards a pose unless BOTH rotation and translation
+ * @ifc-lite/pointcloud (0.12 through 0.16) discards a pose unless BOTH rotation and translation
  * exist. Survey exports can legitimately omit the identity rotation (as does
  * CloudCompare). Make those defaults explicit in a private Blob view, which
  * `e57-source.ts` then reads with the package's XML parser. Never rewrite the user's file

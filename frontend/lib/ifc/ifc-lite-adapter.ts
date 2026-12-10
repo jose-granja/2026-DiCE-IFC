@@ -49,6 +49,7 @@ import {
   buildComponentFingerprints,
   buildDataFingerprint,
   diffModels,
+  initDiff,
   type DataFingerprintInput,
   type EntityFingerprint,
 } from "@ifc-lite/diff";
@@ -2089,7 +2090,10 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     // box are kept, which is also why this never touches the renderer.
     const processor = new GeometryProcessor();
     processor.enableGeometryHashes();
-    await processor.init();
+    // Since 0.13 the fingerprint builders and the classifier run in the diff
+    // package's own small wasm build (`@ifc-lite/wasm/diff`, ~0.8 MB, the
+    // same `@ifc-lite/wasm` the geometry uses), loaded once per worker here.
+    await Promise.all([processor.init(), initDiff()]);
     const result = await store.source.withMaterializedAsync((bytes) => processor.process(bytes));
     const geometry = new Map<number, { hash: string; aabb?: Aabb }>();
     for (const mesh of result.meshes) {
@@ -2139,6 +2143,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     head: ModelFingerprints,
     options: ComparisonOptions,
   ): Promise<ModelComparison> {
+    await initDiff(); // the base model's worker may not have fingerprinted itself
     const names = new Map<Fingerprint, string>();
     const convert = (elements: ComparisonFingerprint[]) =>
       elements.map((element) => {
