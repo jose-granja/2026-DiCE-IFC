@@ -702,7 +702,96 @@
       "realisticFailed": "Não foi possível ler a biblioteca de texturas. O modelo mantém as suas cores.",
       "realisticReliefMaps": "mapas de relevo e rugosidade da biblioteca",
       "realisticReliefEstimated": "relevo e rugosidade estimados a partir da fotografia (não foi possível ler os mapas da biblioteca)",
-      "realisticUnavailable": "Este servidor não tem uma biblioteca de texturas instalada, por isso o modelo mantém as suas cores."
+      "realisticUnavailable": "Este servidor não tem uma biblioteca de texturas instalada, por isso o modelo mantém as suas cores.",
+      "renderHeading": "Render",
+      "renderToggle": "Render com path tracing",
+      "renderHint": "Faz o path tracing do modelo neste dispositivo com o MuTracer, como o Render do ifclite.com: uma pré-visualização rápida enquanto a câmara se move e uma imagem limpa quando para. Cortes, nuvens de pontos e o contexto SIG não são incluídos. Nada é enviado.",
+      "renderStatus": {
+        "starting": "A iniciar o path tracer…",
+        "preparing": "A preparar a cena…",
+        "compiling": "A compilar shaders…",
+        "previewing": "Pré-visualização — pare a câmara para refinar",
+        "converging": "A renderizar… {samples} de {max} amostras",
+        "denoising": "A remover ruído…",
+        "finished": "Concluído: {samples} amostras",
+        "error": "O path tracer parou: {error}"
+      },
+      "renderBackend": "Em {backend}",
+      "renderSectioned": "Os planos de corte só cortam a vista normal: o Render mostra o modelo inteiro.",
+      "renderFocusMissed": "Não há nada aí para focar: clique no modelo.",
+      "renderSettings": {
+        "savePng": "Guardar PNG",
+        "reset": "Repor",
+        "saveFailed": "Não foi possível guardar a imagem.",
+        "qualityHeading": "Qualidade",
+        "qualityLabel": "Qualidade",
+        "quality": {
+          "draft": "Rascunho",
+          "standard": "Normal",
+          "high": "Alta",
+          "final": "Final"
+        },
+        "imageHeading": "Imagem",
+        "toneMappingLabel": "Mapeamento de tons",
+        "toneMapping": {
+          "agx": "AgX",
+          "aces": "ACES",
+          "reinhard": "Reinhard",
+          "linear": "Linear"
+        },
+        "exposureLabel": "Exposição",
+        "contrastLabel": "Contraste",
+        "saturationLabel": "Saturação",
+        "temperatureLabel": "Equilíbrio de brancos",
+        "vignetteLabel": "Vinheta",
+        "bloomLabel": "Brilho difuso",
+        "environmentHeading": "Ambiente",
+        "environmentLabel": "Luz de",
+        "environment": {
+          "lighting": "Céu da iluminação",
+          "hdri": "Imagem HDRI"
+        },
+        "hdriNone": "Nenhuma imagem aberta",
+        "hdriOpen": "Abrir .hdr",
+        "hdriOpening": "A abrir…",
+        "hdriRemove": "Remover o HDRI",
+        "hdriTooLarge": "Esse HDRI é demasiado grande para abrir aqui.",
+        "hdriUnreadable": "Esse ficheiro não é uma imagem Radiance .hdr.",
+        "environmentRotationLabel": "Rotação",
+        "environmentStrengthLabel": "Intensidade",
+        "environmentHint": "O HDRI é lido neste dispositivo e não é guardado; desaparece quando a página é recarregada.",
+        "sunHeading": "Sol",
+        "sunLabel": "Sol",
+        "sun": {
+          "lighting": "Como em Iluminação",
+          "manual": "Definido aqui",
+          "off": "Desligado"
+        },
+        "sunAzimuthLabel": "Direção",
+        "sunElevationLabel": "Altura",
+        "sunStrengthLabel": "Intensidade",
+        "sceneHeading": "Cena",
+        "backgroundLabel": "Fundo",
+        "background": {
+          "viewer": "Cor do visualizador",
+          "environment": "Céu ou HDRI",
+          "transparent": "Transparente"
+        },
+        "groundLabel": "Sombra no chão",
+        "cameraHeading": "Câmara",
+        "depthOfFieldLabel": "Profundidade de campo",
+        "depthOfFieldOrthographic": "A profundidade de campo precisa da câmara em perspetiva.",
+        "fStopLabel": "Abertura",
+        "focusLabel": "Focar em",
+        "focus": {
+          "target": "Alvo da órbita",
+          "manual": "Uma distância"
+        },
+        "focusDistanceLabel": "Distância",
+        "focusPick": "Escolher o foco no modelo",
+        "focusPicking": "Clique no modelo… (Esc cancela)",
+        "qualityHint": "{samples} amostras, {bounces} reflexões de luz"
+      }
     },
     "filterPanel": {
       "dimensions": {

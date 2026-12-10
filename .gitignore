@@ -54,4 +54,5 @@ next-env.d.ts
 /frontend/public/maplibre/
 /frontend/public/sqlite/
 /frontend/public/laz-perf/
+/frontend/public/mutracer/
 /frontend/public/third-party-licenses.txt

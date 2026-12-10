@@ -18,6 +18,7 @@ import PanoramaMarkers from "./PanoramaMarkers";
 import PanoramaViewer from "./PanoramaViewer";
 import GlobeGoogleLogo from "./GlobeGoogleLogo";
 import RealisticMaterials from "./RealisticMaterials";
+import PathTraceView from "./PathTraceView";
 import { useSunPlaceSync } from "@/lib/viewer/use-sun-place";
 import OrbitPivotMarker from "./OrbitPivotMarker";
 import { Button } from "@/components/ui/button";
@@ -829,6 +830,9 @@ export function ViewerCanvas() {
         // The spatial tree is the keyboard-navigable equivalent of this canvas.
         aria-hidden="true"
       />
+
+      {/* Display → Render: the path-traced image, over the model and under every label. */}
+      <PathTraceView ready={ready} />
 
       <MeasurementLabels />
       <OrbitPivotMarker ready={ready} active={orbiting} />
