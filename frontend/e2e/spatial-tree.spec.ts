@@ -105,3 +105,55 @@ test("selecting a spatial node shows its own properties, not a descendant's", as
   // would otherwise have visited).
   await expect(page.getByText("3ZvctVUKr0kugbFTf53O9L")).toBeVisible();
 });
+
+test("opens an element onto its aggregated parts, at any depth, as ifclite.com does", async ({
+  page,
+}) => {
+  // A curtain wall's plates and members are only aggregated into it, never
+  // contained in the storey; so are this pier's column and, one level
+  // further down, its footing. A tree of containment alone showed the pier
+  // and nothing that draws it.
+  await page.goto("/viewer");
+  await page.setInputFiles('input[type="file"]', [
+    path.resolve(__dirname, "../fixtures/ifc/alignment-referenced-ifc4x3.ifc"),
+  ]);
+  await page.getByRole("tab", { name: "Structure" }).click();
+
+  const pier = page.getByRole("treeitem", { name: /^Pier A/ });
+  await expect(pier).toBeVisible({ timeout: 60_000 });
+  await pier.getByRole("button", { name: "Expand" }).first().click();
+  const stem = page.getByRole("treeitem", { name: /^Pier stem/ });
+  await expect(stem.getByText("IfcColumn", { exact: true })).toBeVisible();
+  await stem.getByRole("button", { name: "Expand" }).first().click();
+  const footing = page.getByRole("treeitem", { name: /^Pier footing/ });
+  await expect(footing.getByText("IfcFooting", { exact: true })).toBeVisible();
+
+  // Selecting the whole selects its parts too, and the panel still shows the
+  // pier — what was clicked — not the last part.
+  await pier.getByRole("button", { name: /^Pier A/ }).click();
+  await expect(footing).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Pier A", exact: true })).toBeVisible();
+});
+
+test("hides and isolates a whole class group from its header", async ({ page }) => {
+  await openStorey(page);
+
+  const wallGroup = page.getByRole("treeitem", { name: /^IfcWall/ }).first();
+  await wallGroup.getByRole("button", { name: "Hide IfcWall" }).click();
+  await expect(wallGroup.getByRole("button", { name: "Show IfcWall" })).toBeVisible();
+  // The element row under it reads as hidden too: the group hid its elements.
+  const wallRow = page.getByRole("treeitem", { name: /^Wall A/ });
+  await expect(wallRow.getByRole("button", { name: "Show Wall A" })).toBeVisible();
+  await wallGroup.getByRole("button", { name: "Show IfcWall" }).click();
+  await expect(wallRow.getByRole("button", { name: "Hide Wall A" })).toBeVisible();
+
+  await wallGroup.getByRole("button", { name: "Isolate IfcWall" }).click();
+  await expect(
+    wallGroup.getByRole("button", { name: "Clear isolation for IfcWall" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  // The IfcSpace group has the same two buttons.
+  await expect(
+    page.getByRole("button", { name: "Hide IfcSpace" }).first(),
+  ).toBeVisible();
+});

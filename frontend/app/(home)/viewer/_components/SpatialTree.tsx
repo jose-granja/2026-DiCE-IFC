@@ -14,7 +14,12 @@ import {
 } from "lucide-react";
 
 import type { SpatialNodeView } from "@/lib/ifc/types";
-import { subtreeRefs } from "@/lib/viewer/hierarchy";
+import {
+  elementSubtreeIds,
+  subtreeRefs,
+  topLevelElements,
+  type ElementParts,
+} from "@/lib/viewer/hierarchy";
 import { getModelHandle } from "@/lib/viewer/loader";
 import {
   refKey,
@@ -221,7 +226,8 @@ function TreeNode({
           )}
           {node.elementIds.length > 0 && (
             <ElementList
-              elementIds={node.elementIds}
+              elementIds={topLevelElements(node)}
+              parts={node.elementParts ?? NO_PARTS}
               modelId={modelId}
               depth={depth + 1}
             />
@@ -250,22 +256,25 @@ function SpaceGroup({
   depth: number;
 }) {
   const [open, setOpen] = useState(true);
+  // Each space with what it contains, as clicking the space itself would.
+  const refs = useMemo(() => {
+    const all = new Map<string, EntityRef>();
+    for (const space of spaces) {
+      for (const ref of subtreeRefs(space, modelId)) all.set(refKey(ref), ref);
+    }
+    return [...all.values()];
+  }, [spaces, modelId]);
 
   return (
     <div role="treeitem" aria-expanded={open} aria-selected={false}>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="hover:bg-accent flex w-full items-center gap-1 py-1 text-left text-xs"
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
-      >
-        <Chevron open={open} />
-        <Shapes className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-medium">IfcSpace</span>
-        <span className="text-muted-foreground mr-1 shrink-0 tabular-nums">
-          {spaces.length}
-        </span>
-      </button>
+      <GroupHeader
+        label="IfcSpace"
+        count={spaces.length}
+        open={open}
+        onToggle={() => setOpen((value) => !value)}
+        refs={refs}
+        depth={depth}
+      />
 
       {open && (
         <div role="group">
@@ -283,8 +292,52 @@ function SpaceGroup({
   );
 }
 
+/**
+ * A group's header row — IfcSpace, or a class such as IfcWall — with the same
+ * hide and isolate buttons as a spatial node, acting on every element in the
+ * group. The toggle is a button of its own beside them: buttons do not nest.
+ */
+function GroupHeader({
+  label,
+  count,
+  open,
+  onToggle,
+  refs,
+  depth,
+}: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  refs: EntityRef[];
+  depth: number;
+}) {
+  return (
+    <div
+      className="hover:bg-accent flex items-center gap-1 text-xs"
+      style={{ paddingLeft: `${depth * 12 + 8}px` }}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex min-w-0 flex-1 items-center gap-1 py-1 text-left"
+      >
+        <Chevron open={open} />
+        <Shapes className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+        <span className="text-muted-foreground mr-1 shrink-0 tabular-nums">
+          {count}
+        </span>
+      </button>
+      <VisibilityActions refs={refs} label={label} compact />
+    </div>
+  );
+}
+
 /** A single class group can hold tens of thousands of elements; capped per group, not per storey — a storey of 5000 walls and 3 doors used to bury the doors under the flat cap. */
 const ELEMENT_CAP = 200;
+
+const NO_PARTS: ElementParts = {};
 
 /** Grouping key for an element `entityTypeByRef` has no entry for yet — still loading, or a class-less mesh. */
 const UNKNOWN_CLASS = "";
@@ -300,10 +353,12 @@ const UNKNOWN_CLASS = "";
  */
 function ElementList({
   elementIds,
+  parts,
   modelId,
   depth,
 }: {
   elementIds: number[];
+  parts: ElementParts;
   modelId: string;
   depth: number;
 }) {
@@ -363,9 +418,10 @@ function ElementList({
         <ClassGroup
           key={group.type || UNKNOWN_CLASS}
           type={group.type}
-          count={group.ids.length}
+          ids={group.ids}
           shown={group.shown}
           namesById={namesById}
+          parts={parts}
           modelId={modelId}
           depth={depth}
         />
@@ -376,38 +432,45 @@ function ElementList({
 
 function ClassGroup({
   type,
-  count,
+  ids,
   shown,
   namesById,
+  parts,
   modelId,
   depth,
 }: {
   type: string;
-  count: number;
+  ids: number[];
   shown: number[];
   namesById: Map<number, string>;
+  parts: ElementParts;
   modelId: string;
   depth: number;
 }) {
   const t = useTranslations("viewer.spatialTree");
   const [open, setOpen] = useState(true);
   const label = type || t("unknownClass");
+  const count = ids.length;
+  // Every element of the class, not only the rows shown under the cap, and
+  // each with its parts: hiding "IfcCurtainWall" must hide the panels.
+  const refs = useMemo(() => {
+    const all = new Set<number>();
+    for (const expressId of ids) {
+      for (const id of elementSubtreeIds(expressId, parts)) all.add(id);
+    }
+    return [...all].map((expressId) => ({ modelId, expressId }));
+  }, [ids, modelId, parts]);
 
   return (
     <div role="treeitem" aria-expanded={open} aria-selected={false}>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="hover:bg-accent flex w-full items-center gap-1 py-1 text-left text-xs"
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
-      >
-        <Chevron open={open} />
-        <Shapes className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
-        <span className="text-muted-foreground mr-1 shrink-0 tabular-nums">
-          {count}
-        </span>
-      </button>
+      <GroupHeader
+        label={label}
+        count={count}
+        open={open}
+        onToggle={() => setOpen((value) => !value)}
+        refs={refs}
+        depth={depth}
+      />
 
       {open && (
         <div role="group">
@@ -418,6 +481,7 @@ function ClassGroup({
               modelId={modelId}
               type={type}
               name={namesById.get(expressId)}
+              parts={parts}
               depth={depth + 1}
             />
           ))}
@@ -435,26 +499,48 @@ function ClassGroup({
   );
 }
 
+/**
+ * One element. With parts (`IfcRelAggregates`) — a curtain wall's plates and
+ * members, a stair's flights — it opens onto them, as on ifclite.com, and
+ * selecting, hiding or isolating it acts on the whole: a curtain wall draws
+ * nothing itself, so its own id alone would select nothing visible.
+ */
 function ElementRow({
   expressId,
   modelId,
   type,
   name,
+  parts,
   depth,
 }: {
   expressId: number;
   modelId: string;
   type: string;
   name: string | undefined;
+  parts: ElementParts;
   depth: number;
 }) {
+  const t = useTranslations("viewer.spatialTree");
   const select = useViewerStore((state) => state.select);
   const selection = useViewerStore((state) => state.selection);
-  const isSelected = useMemo(
-    () => selection.some((ref) => ref.modelId === modelId && ref.expressId === expressId),
-    [selection, modelId, expressId],
+  const [open, setOpen] = useState(false);
+  const ownParts = parts[expressId];
+  const hasParts = (ownParts?.length ?? 0) > 0;
+  const refs = useMemo(
+    () =>
+      elementSubtreeIds(expressId, parts).map((id) => ({ modelId, expressId: id })),
+    [expressId, modelId, parts],
   );
-  const ref = { modelId, expressId };
+  const selectedKeys = useMemo(() => new Set(selection.map(refKey)), [selection]);
+  const isSelected = selectedKeys.has(refKey({ modelId, expressId }));
+  const selectedCount = hasParts
+    ? refs.reduce((count, ref) => count + Number(selectedKeys.has(refKey(ref))), 0)
+    : Number(isSelected);
+  const fullySelected = selectedCount === refs.length;
+  // Reveal a single part picked in the viewport, as `TreeNode` reveals an
+  // element: a plate clicked in the 3D view opens its curtain wall here.
+  const expanded =
+    hasParts && (open || (selection.length === 1 && selectedCount > 0 && !isSelected));
   // A name still loading reads as the express id, the same fallback the tree
   // always used — never a blank row while the fetch is in flight.
   const label = name || `#${expressId}`;
@@ -462,40 +548,150 @@ function ElementRow({
   return (
     <div
       role="treeitem"
-      ref={(element) => {
-        // Group selection highlights many rows. Scrolling is useful only for
-        // a single element picked from the viewport.
-        if (isSelected && selection.length === 1 && element) {
-          element.scrollIntoView({ block: "nearest" });
-        }
-      }}
-      aria-selected={isSelected}
-      className={cn(
-        "hover:bg-accent flex items-center gap-1 py-0.5 text-xs",
-        isSelected && "bg-accent text-accent-foreground",
-      )}
-      style={{ paddingLeft: `${depth * 12 + 28}px` }}
+      aria-label={label}
+      aria-expanded={hasParts ? expanded : undefined}
+      aria-selected={selectedCount > 0}
     >
-      <button
-        type="button"
-        onClick={(event) =>
-          select([ref], event.shiftKey ? "toggle" : "replace")
-        }
-        className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-      >
-        <Layers className="text-muted-foreground h-3 w-3 shrink-0" />
-        <span className="truncate">{label}</span>
-        {type && (
-          <Badge
-            variant="outline"
-            className="h-4 shrink-0 px-1 text-[10px] font-normal"
-          >
-            {type}
-          </Badge>
+      <div
+        ref={(element) => {
+          // Group selection highlights many rows. Scrolling is useful only for
+          // a single element picked from the viewport.
+          if (isSelected && selection.length === 1 && element) {
+            element.scrollIntoView({ block: "nearest" });
+          }
+        }}
+        className={cn(
+          "hover:bg-accent flex items-center gap-1 py-0.5 text-xs",
+          fullySelected && "bg-accent text-accent-foreground",
+          selectedCount > 0 && !fullySelected && "bg-accent/50",
         )}
-      </button>
-      <VisibilityActions refs={[ref]} label={label} compact />
+        style={{ paddingLeft: `${depth * 12 + 12}px` }}
+      >
+        {hasParts ? (
+          <button
+            type="button"
+            aria-label={expanded ? t("collapse") : t("expand")}
+            onClick={() => setOpen((value) => !value)}
+            className="shrink-0"
+          >
+            <Chevron open={expanded} />
+          </button>
+        ) : (
+          <span className="w-3.5 shrink-0" />
+        )}
+        <button
+          type="button"
+          onClick={(event) => {
+            if (!event.shiftKey) select(refs, "replace");
+            else if (!hasParts) select(refs, "toggle");
+            else select(refs, fullySelected ? "toggle" : "add");
+          }}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          title={label}
+        >
+          <Layers className="text-muted-foreground h-3 w-3 shrink-0" />
+          <span className="truncate">{label}</span>
+          {hasParts && (
+            <span className="text-muted-foreground shrink-0 tabular-nums">
+              {ownParts!.length}
+            </span>
+          )}
+          {type && (
+            <Badge
+              variant="outline"
+              className="h-4 shrink-0 px-1 text-[10px] font-normal"
+            >
+              {type}
+            </Badge>
+          )}
+        </button>
+        <VisibilityActions refs={refs} label={label} compact />
+      </div>
+
+      {expanded && (
+        <div role="group">
+          <PartList
+            partIds={ownParts!}
+            parts={parts}
+            modelId={modelId}
+            depth={depth + 1}
+          />
+        </div>
+      )}
     </div>
+  );
+}
+
+/**
+ * An element's parts, in the file's order, as ElementRows of their own (a
+ * part can have parts). Names are fetched only once the whole is opened, and
+ * capped like a class group.
+ */
+function PartList({
+  partIds,
+  parts,
+  modelId,
+  depth,
+}: {
+  partIds: readonly number[];
+  parts: ElementParts;
+  modelId: string;
+  depth: number;
+}) {
+  const t = useTranslations("viewer.spatialTree");
+  const entityTypeByRef = useViewerStore((state) => state.entityTypeByRef);
+  const registerEntityTypes = useViewerStore((state) => state.registerEntityTypes);
+  const shown = useMemo(() => partIds.slice(0, ELEMENT_CAP), [partIds]);
+
+  const { data: entities } = useQuery({
+    queryKey: ["spatial-tree-names", modelId, shown],
+    enabled: shown.length > 0,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const handle = getModelHandle(modelId);
+      if (!handle) return [];
+      return handle.getEntities({ expressIds: [...shown] });
+    },
+  });
+  const byId = useMemo(() => {
+    const map = new Map<number, { name: string; type: string }>();
+    for (const entity of entities ?? []) {
+      map.set(entity.expressId, { name: entity.name, type: entity.type });
+    }
+    return map;
+  }, [entities]);
+  // A part with no representation has no class from the geometry; the
+  // properties fetch knows it (see `ElementList`).
+  useEffect(() => {
+    if (entities && entities.length > 0) registerEntityTypes(modelId, entities);
+  }, [entities, modelId, registerEntityTypes]);
+
+  return (
+    <>
+      {shown.map((expressId) => (
+        <ElementRow
+          key={expressId}
+          expressId={expressId}
+          modelId={modelId}
+          type={
+            entityTypeByRef.get(refKey({ modelId, expressId })) ??
+            byId.get(expressId)?.type ??
+            UNKNOWN_CLASS
+          }
+          name={byId.get(expressId)?.name}
+          parts={parts}
+          depth={depth}
+        />
+      ))}
+      {partIds.length > shown.length && (
+        <p
+          className="text-muted-foreground py-1 text-xs"
+          style={{ paddingLeft: `${depth * 12 + 28}px` }}
+        >
+          {t("moreElements", { count: partIds.length - shown.length })}
+        </p>
+      )}
+    </>
   );
 }
 

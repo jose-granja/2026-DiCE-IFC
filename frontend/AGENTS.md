@@ -464,8 +464,13 @@ column, footing and piles, aggregated into an `IfcElementAssembly` that is the
 only thing contained). Counting containment alone made all of those
 unselectable while still offering their class — on Viadotto Acerno every column
 and all 714 piles. Type objects and the spatial elements themselves stay out.
-The Structure tab's tree is the engine's and still lists contained elements
-only.
+The Structure tab's tree lists contained elements, and each opens onto its
+parts (`SpatialNodeView.elementParts`, filled by `withElementParts` in the
+adapter), as on ifclite.com: a curtain wall onto its plates and members. A
+part also contained in the same node is listed only under its whole
+(`topLevelElements`). Selecting, hiding or isolating a whole or a storey acts
+on its parts too (`subtreeRefs`, `elementSubtreeIds`) — a curtain wall draws
+nothing itself.
 `placed-products.test.ts` on `fixtures/ifc/alignment-referenced-ifc4x3.ifc`
 pins both halves.
 

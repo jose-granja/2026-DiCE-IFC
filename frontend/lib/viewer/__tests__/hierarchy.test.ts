@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SpatialNodeView } from "@/lib/ifc/types";
-import { subtreeRefs } from "../hierarchy";
+import { elementSubtreeIds, subtreeRefs, topLevelElements } from "../hierarchy";
 
 const tree: SpatialNodeView = {
   expressId: 1,
@@ -45,5 +45,52 @@ describe("subtreeRefs", () => {
       { modelId: "model-a", expressId: 12 },
       { modelId: "model-a", expressId: 2 },
     ]);
+  });
+});
+
+describe("subtreeRefs with aggregated parts", () => {
+  // A curtain wall (20) contained in the storey, drawn by its plate (21) and
+  // its member (22), which are only aggregated into it; the member has a part
+  // of its own (23).
+  const storey: SpatialNodeView = {
+    expressId: 1,
+    type: "IfcBuildingStorey",
+    name: "Level 0",
+    elementIds: [20],
+    elementParts: { 20: [21, 22], 22: [23] },
+    children: [],
+  };
+
+  it("includes every part, at any depth, so hiding a storey hides its curtain walls' panels", () => {
+    expect(subtreeRefs(storey, "m").map((ref) => ref.expressId)).toEqual([20, 21, 22, 23, 1]);
+  });
+});
+
+describe("elementSubtreeIds", () => {
+  const parts = { 20: [21, 22], 22: [23], 23: [20] };
+
+  it("lists an element's parts and ends with the element itself", () => {
+    expect(elementSubtreeIds(20, parts)).toEqual([21, 22, 23, 20]);
+  });
+
+  it("is just the element when it has no parts", () => {
+    expect(elementSubtreeIds(30, parts)).toEqual([30]);
+  });
+});
+
+describe("topLevelElements", () => {
+  it("drops an element that is also a part of another one in the same node", () => {
+    // Exporters sometimes contain a curtain wall's plates in the storey too;
+    // they belong under the wall, not twice.
+    expect(
+      topLevelElements({
+        expressId: 1,
+        type: "IfcBuildingStorey",
+        name: "Level 0",
+        elementIds: [20, 21, 30],
+        elementParts: { 20: [21] },
+        children: [],
+      }),
+    ).toEqual([20, 30]);
   });
 });

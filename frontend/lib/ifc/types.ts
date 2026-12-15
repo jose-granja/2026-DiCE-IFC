@@ -551,6 +551,15 @@ export type SpatialNodeView = {
    * into memory as nodes.
    */
   elementIds: ExpressId[];
+  /**
+   * The parts (`IfcRelAggregates`, which also carries `IfcRelNests`) of the
+   * elements in `elementIds`, and the parts' parts: a whole's id to its direct
+   * parts, for every whole that has any. A curtain wall's plates and members,
+   * a stair's flights, an assembly's pieces are contained only through their
+   * whole, so `elementIds` alone never lists them. Spatial elements are never
+   * parts here. Absent when nothing in this node has parts.
+   */
+  elementParts?: Record<ExpressId, ExpressId[]>;
 };
 
 // ---------------------------------------------------------------------------
