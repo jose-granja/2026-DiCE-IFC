@@ -51,6 +51,7 @@ next-env.d.ts
 /public/cesium/
 /public/sqlite/
 /public/laz-perf/
+/public/mutracer/
 /public/third-party-licenses.txt
 # In-browser IFC validation (ADR 018): built by scripts/build-validator-assets.mts
 /public/validator/

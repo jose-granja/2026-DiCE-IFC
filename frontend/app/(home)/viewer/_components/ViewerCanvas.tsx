@@ -18,6 +18,7 @@ import PanoramaMarkers from "./PanoramaMarkers";
 import PanoramaViewer from "./PanoramaViewer";
 import GlobeGoogleLogo from "./GlobeGoogleLogo";
 import RealisticMaterials from "./RealisticMaterials";
+import PathTraceView from "./PathTraceView";
 import { useSunPlaceSync } from "@/lib/viewer/use-sun-place";
 import OrbitPivotMarker from "./OrbitPivotMarker";
 import { Button } from "@/components/ui/button";
@@ -90,6 +91,9 @@ export function ViewerCanvas() {
   // The right button pans the camera as well as opening the menu, so like the
   // primary one it only counts as a click if the pointer stayed put.
   const secondaryDownRef = useRef<{ x: number; y: number } | null>(null);
+  // Whether the last primary pointer-up was a click rather than the end of a
+  // drag, so a double click that was really two orbit drags does not zoom.
+  const lastUpWasClickRef = useRef(false);
   const [contextMenu, setContextMenu] = useState<ViewerContextMenuState>(null);
   const [orbiting, setOrbiting] = useState(false);
   const [ready, setReady] = useState(false);
@@ -589,6 +593,7 @@ export function ViewerCanvas() {
 
   const onPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
     endOrbitGesture();
+    lastUpWasClickRef.current = false;
     if (event.pointerType === "touch") {
       activeTouchesRef.current.delete(event.pointerId);
       if (multiTouchRef.current) {
@@ -618,6 +623,7 @@ export function ViewerCanvas() {
       event.clientY - down.y,
     );
     if (dragDistance > CLICK_DRAG_THRESHOLD_PX) return;
+    lastUpWasClickRef.current = true;
 
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - rect.left;
@@ -696,6 +702,35 @@ export function ViewerCanvas() {
       return;
     }
     store.select([{ modelId: hit.modelId, expressId: hit.expressId }], event.shiftKey ? "toggle" : "replace");
+  };
+
+  /**
+   * Double-click an element, in the select tool: select it and frame it,
+   * keeping the direction the camera looks from. The two clicks before it have
+   * already gone through `onPointerUp`, so only a double click whose second
+   * click was a click (not the end of a drag) zooms. Empty space and the
+   * context model do nothing; "Fit view" is the way back to everything.
+   */
+  const onDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const renderer = rendererRef.current;
+    if (!renderer || event.button !== 0 || !lastUpWasClickRef.current) return;
+    const store = useViewerStore.getState();
+    if (store.tool !== "select") return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const hit = renderer.pick(event.clientX - rect.left, event.clientY - rect.top);
+    if (!hit) return;
+    const bounds = renderer.boundsOfRefs([hit]);
+    if (!bounds) return;
+
+    // A shift double click toggles twice on the way here; leave it selected.
+    if (!store.isSelected(hit)) store.select([hit], event.shiftKey ? "toggle" : "replace");
+    const { position, target } = renderer.getCameraState();
+    renderer.fitToBounds(bounds, [
+      position[0] - target[0],
+      position[1] - target[1],
+      position[2] - target[2],
+    ]);
   };
 
   /**
@@ -815,6 +850,7 @@ export function ViewerCanvas() {
         data-model-canvas
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onDoubleClick={onDoubleClick}
         onPointerMove={onPointerMove}
         onPointerLeave={onPointerLeave}
         onPointerCancel={onPointerCancel}
@@ -829,6 +865,9 @@ export function ViewerCanvas() {
         // The spatial tree is the keyboard-navigable equivalent of this canvas.
         aria-hidden="true"
       />
+
+      {/* Display → Render: the path-traced image, over the model and under every label. */}
+      <PathTraceView ready={ready} />
 
       <MeasurementLabels />
       <OrbitPivotMarker ready={ready} active={orbiting} />

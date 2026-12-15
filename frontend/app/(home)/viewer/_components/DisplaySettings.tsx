@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Sun, SlidersHorizontal, SquareDashed, ListChecks, Sparkles } from "lucide-react";
+import { Sun, SlidersHorizontal, SquareDashed, ListChecks, Sparkles, Aperture } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,8 @@ import {
 import { CLOCK_TIME, ISO_DATE, timeZones } from "@/lib/viewer/sun";
 import { LIGHT_PRESETS, LIGHT_RIGS, SUN_ELEVATION_RANGE, type LightPreset } from "@/lib/viewer/lighting";
 import { SOURCE_NAMES, useRealisticStore } from "@/lib/viewer/realistic/store";
+import { usePathTraceStore } from "@/lib/viewer/path-trace/store";
+import RenderSettings from "./RenderSettings";
 
 const LIGHT_INTENSITY_RANGE = { min: 0.4, max: 2, step: 0.05 };
 const EXPOSURE_RANGE = { min: 0.4, max: 1.3, step: 0.05 };
@@ -63,6 +65,7 @@ export function DisplaySettings() {
   const edgesOn = useDisplaySettingsStore((s) => s.edgesOn);
   const propertyDecimalPlaces = useDisplaySettingsStore((s) => s.propertyDecimalPlaces);
   const realistic = useRealisticStore();
+  const pathTrace = usePathTraceStore();
 
   const change = (patch: Partial<DisplaySettingsValues>) => {
     const store = useDisplaySettingsStore.getState();
@@ -345,6 +348,40 @@ export function DisplaySettings() {
                 ))}
               </ul>
             )}
+          </div>
+
+          {/* Not reset with the rest either: off on every visit (lib/viewer/path-trace/store.ts). */}
+          <div className="space-y-2 border-t pt-4" data-path-trace-settings>
+            <div className="flex items-center justify-between">
+              <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+                <Aperture className="h-3.5 w-3.5" aria-hidden />
+                {t("renderHeading")}
+              </h3>
+              <Switch
+                aria-label={t("renderToggle")}
+                checked={pathTrace.on}
+                onCheckedChange={pathTrace.setOn}
+              />
+            </div>
+            <p className="text-muted-foreground text-xs">{t("renderHint")}</p>
+            {pathTrace.on && (
+              <p className="text-xs tabular-nums" role="status" data-path-trace-status={pathTrace.status}>
+                {pathTrace.status === "error" ? (
+                  <span className="text-destructive">{t("renderStatus.error", { error: pathTrace.error ?? "" })}</span>
+                ) : pathTrace.status !== "off" && (
+                  t(`renderStatus.${pathTrace.status}`, { samples: pathTrace.samples, max: pathTrace.maxSamples })
+                )}
+                {pathTrace.backend && pathTrace.status !== "error" && (
+                  <span className="text-muted-foreground" data-path-trace-backend={pathTrace.backend}>
+                    {" · "}{t("renderBackend", { backend: pathTrace.backend === "webgpu" ? "WebGPU" : "WebGL 2" })}
+                  </span>
+                )}
+              </p>
+            )}
+            {pathTrace.on && pathTrace.sectioned && (
+              <p className="text-muted-foreground text-xs" data-path-trace-sectioned>{t("renderSectioned")}</p>
+            )}
+            {pathTrace.on && <RenderSettings />}
           </div>
 
           <div className="space-y-3 border-t pt-4">

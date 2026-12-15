@@ -704,6 +704,47 @@ function toSpatialNodeView(node: SpatialNode): SpatialNodeView {
   };
 }
 
+/**
+ * The spatial tree with each node's `elementParts`: the decomposition of the
+ * elements it contains, as ifclite.com's tree shows it (a curtain wall opens
+ * onto its plates and members). Walked as `placedProducts` walks parts —
+ * `Aggregates` also records `IfcRelNests`, spatial elements are structure and
+ * never parts, and a malformed file's cycle is cut where it closes.
+ */
+function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNodeView {
+  const graph = store.relationships;
+  if (!graph) return root;
+
+  const spatial = new Set<number>();
+  const collect = (node: SpatialNodeView) => {
+    spatial.add(node.expressId);
+    node.children.forEach(collect);
+  };
+  collect(root);
+
+  const annotate = (node: SpatialNodeView): SpatialNodeView => {
+    const parts: Record<number, number[]> = {};
+    const seen = new Set<number>();
+    const queue = [...node.elementIds];
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const direct = graph
+        .getRelated(id, RelationshipType.Aggregates, "forward")
+        .filter((part) => !spatial.has(part) && part !== id);
+      if (direct.length === 0) continue;
+      parts[id] = direct;
+      for (const part of direct) if (!seen.has(part)) queue.push(part);
+    }
+    const children = node.children.map(annotate);
+    return Object.keys(parts).length > 0
+      ? { ...node, children, elementParts: parts }
+      : { ...node, children };
+  };
+  return annotate(root);
+}
+
 // ---------------------------------------------------------------------------
 // The adapter
 // ---------------------------------------------------------------------------
@@ -1678,7 +1719,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
         elementIds: [],
       };
     }
-    return toSpatialNodeView(hierarchy.project);
+    return withElementParts(toSpatialNodeView(hierarchy.project), store);
   },
 
   async getGeometry(

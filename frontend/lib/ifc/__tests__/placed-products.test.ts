@@ -62,6 +62,21 @@ describe("a part of an assembly", () => {
     const assembly = await ifcLiteAdapter.selectElements(model.id, only(["IfcElementAssembly"]));
     expect(assembly.map((match) => match.expressId)).toEqual([80]);
   });
+
+  it("hangs under its whole in the spatial tree, as on ifclite.com", async () => {
+    // A curtain wall's plates and members are the everyday case: contained
+    // only through the curtain wall, so a tree of containment alone shows the
+    // wall and none of what draws it.
+    const root = await ifcLiteAdapter.getSpatialTree(model.id);
+    const nodes: (typeof root)[] = [];
+    const walk = (node: typeof root) => {
+      nodes.push(node);
+      node.children.forEach(walk);
+    };
+    walk(root);
+    const holder = nodes.find((node) => node.elementIds.includes(80));
+    expect(holder?.elementParts).toEqual({ 80: [81], 81: [82] });
+  });
 });
 
 // The model this was found on. Kept local — no download and no copy committed.

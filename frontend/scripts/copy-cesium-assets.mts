@@ -187,3 +187,24 @@ const lazVersion = JSON.parse(await readFile(lazPackage, "utf8")) as {
   version: string;
 };
 console.log(`laz-perf ${lazVersion.version} → public/laz-perf/`);
+
+/*
+  OIDN's weights, for Render's denoiser (Display → Render, `lib/viewer/path-trace/`).
+
+  MuTracer finds its bundled weights with `new URL(…, import.meta.url)` and,
+  when a bundler has moved them, falls back to jsDelivr — a third-party origin
+  the CSP refuses and AGENTS.md §1 forbids. The session names this directory
+  explicitly instead (`weightsBaseUrl`), and explicit URLs never fall back.
+  Only the standard network is used; its licence (Apache-2.0) goes with it.
+*/
+const mutracerPackage = require.resolve("@meimu/mutracer/package.json");
+const mutracerTarget = join(process.cwd(), "public", "mutracer", "oidn");
+await rm(join(process.cwd(), "public", "mutracer"), { recursive: true, force: true });
+await mkdir(mutracerTarget, { recursive: true });
+for (const name of ["rt_hdr_alb_nrm.tza", "LICENSE.txt"]) {
+  await cp(join(dirname(mutracerPackage), "oidn", "weights", name), join(mutracerTarget, name));
+}
+const mutracerVersion = JSON.parse(await readFile(mutracerPackage, "utf8")) as {
+  version: string;
+};
+console.log(`mutracer oidn weights ${mutracerVersion.version} → public/mutracer/oidn/`);
