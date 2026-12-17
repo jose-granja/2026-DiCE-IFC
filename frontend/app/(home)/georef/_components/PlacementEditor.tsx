@@ -12,7 +12,7 @@ import {
   localToWgs84,
   rotationFromDegrees,
 } from "@/lib/georef/transform";
-import { formatLatitude, formatLongitude } from "@/lib/georef/logeoref";
+import { formatLatitude, formatLongitude, isTrivialMapConversion } from "@/lib/georef/logeoref";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -404,12 +404,16 @@ function lengthUnit(scale: number): string {
   return "";
 }
 
-/** The model origin in WGS84, or null when the CRS or values make it undefined. */
+/**
+ * The model origin in WGS84, or null when the CRS or values make it undefined.
+ * Eastings and northings still at 0 are a placeholder: projecting them would
+ * show the CRS's false origin as if it were the model's position.
+ */
 function projectOrigin(
   draft: { epsg: number; conversion: Parameters<typeof gridRotation>[0] } | null,
   lengthUnitScale: number,
 ) {
-  if (!draft || !isSupportedCrs(draft.epsg)) return null;
+  if (!draft || !isSupportedCrs(draft.epsg) || isTrivialMapConversion(draft.conversion)) return null;
   try {
     return localToWgs84(
       { x: 0, y: 0, z: 0 },

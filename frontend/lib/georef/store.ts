@@ -55,13 +55,22 @@ export type DraftPlacement = {
   crs?: ProjectedCrsFields;
 };
 
+/**
+ * What the file itself says: a draft whose CRS or map conversion is null when
+ * the file states none.
+ */
+export type FilePlacement = Omit<DraftPlacement, "epsg" | "conversion"> & {
+  epsg: number | null;
+  conversion: MapConversionView | null;
+};
+
 type GeorefState = {
   /** Model being georeferenced, by viewer model id. */
   modelId: string | null;
   /** The proposed placement. Null until the model is read or the user starts. */
   draft: DraftPlacement | null;
   /** The placement as read from the file, for the before/after diff. */
-  original: DraftPlacement | null;
+  original: FilePlacement | null;
 
   controlPoints: ControlPoint[];
   locks: FitLocks;
@@ -69,7 +78,7 @@ type GeorefState = {
   fitError: string | null;
 
   selectModel: (modelId: string | null) => void;
-  setOriginal: (placement: DraftPlacement | null) => void;
+  setOriginal: (placement: FilePlacement | null) => void;
   setDraft: (placement: DraftPlacement | null) => void;
   patchConversion: (patch: Partial<MapConversionView>) => void;
   setEpsg: (epsg: number) => void;
@@ -96,6 +105,18 @@ export const EMPTY_CONVERSION: MapConversionView = {
   xAxisOrdinate: 0,
   scale: 1,
 };
+
+/**
+ * Where editing starts: what the file says, with the default CRS and a zero
+ * conversion standing in for what it does not.
+ */
+export function draftFromFile(file: FilePlacement): DraftPlacement {
+  return {
+    ...file,
+    epsg: file.epsg ?? DEFAULT_EPSG,
+    conversion: file.conversion ?? EMPTY_CONVERSION,
+  };
+}
 
 let controlPointSeq = 0;
 export const nextControlPointId = () => `cp-${(controlPointSeq += 1)}`;
@@ -166,7 +187,10 @@ export const useGeorefStore = create<GeorefState>((set, get) => ({
       return { draft: { ...base, crs: { ...EMPTY_CRS_FIELDS, ...base.crs, ...patch } } };
     }),
 
-  revert: () => set({ draft: get().original, fit: null, fitError: null }),
+  revert: () => {
+    const { original } = get();
+    set({ draft: original && draftFromFile(original), fit: null, fitError: null });
+  },
 
   addControlPoint: (point) =>
     set((state) => ({ controlPoints: [...state.controlPoints, point] })),
@@ -207,11 +231,14 @@ export const useGeorefStore = create<GeorefState>((set, get) => ({
 
 /** Has the draft moved away from what the file says? */
 export function hasChanges(
-  original: DraftPlacement | null,
+  original: FilePlacement | null,
   draft: DraftPlacement | null,
 ): boolean {
   if (!draft) return false;
   if (!original) return true;
+  // An export would add the entity the file does not have.
+  const before = original.conversion;
+  if (!before) return true;
   if (original.epsg !== draft.epsg) return true;
 
   const siteDiffers = (["latitude", "longitude", "elevation"] as const).some(
@@ -237,7 +264,7 @@ export function hasChanges(
     "scale",
   ];
   return keys.some((key) => {
-    const a = original.conversion[key] ?? (key === "scale" || key === "xAxisAbscissa" ? 1 : 0);
+    const a = before[key] ?? (key === "scale" || key === "xAxisAbscissa" ? 1 : 0);
     const b = draft.conversion[key] ?? (key === "scale" || key === "xAxisAbscissa" ? 1 : 0);
     // Exact comparison: these are values the user typed or a solver produced,
     // and a "nearly equal" diff would hide a real edit of a few millimetres.

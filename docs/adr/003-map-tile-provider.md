@@ -1,6 +1,6 @@
 # ADR 003 — Map tile provider
 
-- **Status:** Accepted; **amended 2026-09-05** (OpenFreeMap for development), **2026-09-08** (MapTiler styles; camera-following extent; Cesium ion 3D tiles), **2026-09-18** (Bing removed from the Cesium globe; MapTiler's OpenStreetMap style used instead) and **2026-11-04** (Google Maps 2D through Cesium ion replaces MapTiler). See the amendments.
+- **Status:** Accepted; **amended 2026-09-05** (OpenFreeMap for development), **2026-09-08** (MapTiler styles; camera-following extent; Cesium ion 3D tiles), **2026-09-18** (Bing removed from the Cesium globe; MapTiler's OpenStreetMap style used instead) **2026-11-04** (Google Maps 2D through Cesium ion replaces MapTiler) and **2026-12-16** (OpenStreetMap from a configured tile service as the default map; Google's as the alternative). See the amendments.
 - **Date:** 2026-09-03
 - **Phase:** decided in Phase 1, used in Phase 4
 
@@ -379,3 +379,47 @@ and Google's logo (`assets.ion.cesium.com/google-credit.png`).
   privacy statement now names Google as the map's source (`/privacy`).
 
 Verified in the app, against the real assets: see `e2e/globe-imagery.spec.ts`.
+
+## Amendment — 2026-12-16: OpenStreetMap first, Google as the alternative
+
+### Context
+
+Since 2026-11-04 the only map under the globe has been Google's, through ion.
+The request now is for OpenStreetMap cartography as the default map, with
+Google's maps kept as the secondary choice. ion carries no OSM raster map, and
+OSM's own tile server stays out for the reason this ADR gave on day one: its
+usage policy is not for applications like this one.
+
+### Decision
+
+- **A new, optional variable, `NEXT_PUBLIC_OSM_TILE_URL`**: a raster tile URL
+  template (`{z}/{x}/{y}`, optionally `{s}`) from a provider built for
+  application use — MapTiler's `openstreetmap` style, Stadia, Thunderforest,
+  or a self-hosted server. `NEXT_PUBLIC_OSM_TILE_ATTRIBUTION` carries that
+  provider's own credit when its terms want one.
+- **Set, it is the default map**: "OpenStreetMap" heads the map menu and a new
+  session starts on it; Google's road map, satellite and satellite with labels
+  follow as the alternatives (`GLOBE_IMAGERY`, `defaultImagery` in
+  `lib/viewer/globe-layers.ts`). Drawn with `Cesium.UrlTemplateImageryProvider`.
+- **Unset, nothing changes**: the option is absent from the menu, Google's road
+  map stays the default, and no origin is added.
+- **One variable drives both the menu and the CSP.** `proxy.ts` adds the
+  template's origin (`tileTemplateOrigin`; `{s}` becomes `*.`) to `img-src`
+  and `connect-src` from the same variable, so a menu entry the CSP blocks
+  cannot happen. Workers get nothing (ADR 015): only the page draws the map.
+- **Projects** save `"osm"` like any other map. One saved where OSM was
+  configured and opened where it is not falls back to Google's road map;
+  a project with no map saved still reads as the road map, as before.
+- **Attribution**: "© OpenStreetMap contributors", linked to the ODbL page,
+  and the provider's credit if set. Google's logo and terms notice are shown
+  only while a Google map (or Photorealistic 3D) is.
+
+### Consequences
+
+- A second third party when configured: the OSM tile service learns roughly
+  where the user is looking, as ion and Google already do. `/privacy` says so.
+- The OSM map needs no ion token, but the globe itself still does (terrain),
+  so the GIS panel is unchanged without one.
+- Not verified against a real provider in this change: no OSM tile service is
+  configured in development. The unit tests cover the menu, default, fallback
+  and CSP origin; `e2e/globe-imagery.spec.ts` still covers Google's maps.

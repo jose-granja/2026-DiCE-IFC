@@ -24,6 +24,8 @@ import OrbitPivotMarker from "./OrbitPivotMarker";
 import { Button } from "@/components/ui/button";
 import { Axis3D, Contrast, Maximize2, PenLine } from "lucide-react";
 import type { Annotation } from "@/lib/bcf/annotations";
+import { annotationOwners } from "@/lib/ifc/annotations";
+import { gridOwners } from "@/lib/ifc/grids";
 import SketchOverlay from "./SketchOverlay";
 import { VisibilityActions } from "./ClassFilter";
 import { cn } from "@/lib/utils";
@@ -269,6 +271,8 @@ export function ViewerCanvas() {
           const own = renderer.setModelGeometry(modelId, geometry.meshes, {
             originShift: geometry.coordinates.originShift,
             images: getModelImages(modelId),
+            annotations: geometry.annotations,
+            grids: geometry.grids,
           });
           // The model's own textures it could not show: never a URL (it is
           // not fetched), and never a file that was not opened with it.
@@ -278,10 +282,16 @@ export function ViewerCanvas() {
               description: urls.slice(0, 3).join(", "),
             });
           }
-          useViewerStore.getState().registerEntityTypes(
-            modelId,
-            geometry.meshes.map(({ expressId, type }) => ({ expressId, type })),
-          );
+          useViewerStore.getState().registerEntityTypes(modelId, [
+            ...geometry.meshes.map(({ expressId, type }) => ({ expressId, type })),
+            // Curves and labels only, with no mesh: still hidden by the
+            // Annotations switch, which goes by type.
+            ...[...(geometry.annotations ? annotationOwners(geometry.annotations) : [])]
+              .map((expressId) => ({ expressId, type: "IfcAnnotation" })),
+            // Grid axes likewise, by the Grids switch.
+            ...[...(geometry.grids ? gridOwners(geometry.grids) : [])]
+              .map((expressId) => ({ expressId, type: "IfcGrid" })),
+          ]);
           useViewerStore.getState().updateModel(modelId, {
             coordinates: geometry.coordinates,
             hasGeometry: true,

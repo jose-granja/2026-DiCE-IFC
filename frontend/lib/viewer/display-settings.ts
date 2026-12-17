@@ -17,6 +17,7 @@
 import { create } from "zustand";
 
 import { DEFAULT_EDGE_WIDTH } from "./edges";
+import { DEFAULT_ANNOTATION_LINE_WIDTH } from "./annotation-line-width";
 import { DEFAULT_LIGHT_PRESET, DEFAULT_SUN_AZIMUTH, LIGHT_RIGS, type LightPreset } from "./lighting";
 import { DEFAULT_PROPERTY_DECIMALS } from "./property-format";
 import { localTimeZone, renderSunAngles, solarPosition, todayIso, zonedTimeToUtc, type SolarPosition, type SunPlace } from "./sun";
@@ -38,6 +39,8 @@ export type DisplaySettingsValues = {
   exposure: number;
   edgesOn: boolean;
   edgeWidth: number;
+  /** Annotation and grid lines, CSS pixels. */
+  annotationLineWidth: number;
   propertyDecimalPlaces: number;
 };
 
@@ -53,6 +56,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettingsValues = {
   exposure: DEFAULT_EXPOSURE,
   edgesOn: true,
   edgeWidth: DEFAULT_EDGE_WIDTH,
+  annotationLineWidth: DEFAULT_ANNOTATION_LINE_WIDTH,
   propertyDecimalPlaces: DEFAULT_PROPERTY_DECIMALS,
 };
 
@@ -62,6 +66,7 @@ export type DisplaySettingsTarget = {
   setLightIntensityScale(value: number): void;
   setExposure(value: number): void;
   setEdgeStyle(style: { width: number }): void;
+  setAnnotationLineWidth(width: number): void;
 };
 
 /** Where the models are on the earth, when they say; see `useSunPlaceSync`. */
@@ -101,6 +106,7 @@ export function applyDisplaySettings(
   target.setLightIntensityScale(values.lightIntensity);
   target.setExposure(values.exposure);
   target.setEdgeStyle({ width: values.edgesOn ? values.edgeWidth : 0 });
+  target.setAnnotationLineWidth(values.annotationLineWidth);
 }
 
 type DisplaySettingsState = DisplaySettingsValues & {
@@ -127,6 +133,7 @@ export function displaySettingsValues(state: DisplaySettingsValues): DisplaySett
     exposure: state.exposure,
     edgesOn: state.edgesOn,
     edgeWidth: state.edgeWidth,
+    annotationLineWidth: state.annotationLineWidth,
     propertyDecimalPlaces: state.propertyDecimalPlaces,
   };
 }

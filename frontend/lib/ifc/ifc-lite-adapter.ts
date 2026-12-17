@@ -42,7 +42,9 @@ import {
   type SpatialNode,
 } from "@ifc-lite/data";
 import { GeometryProcessor } from "@ifc-lite/geometry";
-import type { AABB as IfcLiteAabb, Vec3 as IfcLiteVec3 } from "@ifc-lite/geometry";
+import type { AABB as IfcLiteAabb, RtcFrame, Vec3 as IfcLiteVec3 } from "@ifc-lite/geometry";
+import { collectAnnotations, emptyAnnotations } from "./annotations";
+import { collectGrids, emptyGrids } from "./grids";
 import { MutablePropertyView, StoreEditor } from "@ifc-lite/mutations";
 import { StepExporter } from "@ifc-lite/export";
 import {
@@ -64,6 +66,8 @@ import {
   type ElementMatch,
   type EntityQuery,
   type Aabb,
+  type AnnotationGeometry,
+  type GridGeometry,
   type EntitySummary,
   type GeometryOptions,
   type GeoreferencePatch,
@@ -686,6 +690,81 @@ export function resolveRenderOriginShift(info: {
     renderShift[1] + rtc.z,
     renderShift[2] - rtc.y,
   ];
+}
+
+/**
+ * The model's `IfcAnnotation` curves and text (`lib/ifc/annotations.ts`), in
+ * the frame the mesh pass just used. The symbolic pass would otherwise detect
+ * its own frame from the whole file, which need not be the meshes'.
+ *
+ * Decoration on a model that rendered: a file the pass cannot read loses its
+ * annotations, with a warning, never its geometry.
+ */
+function readAnnotations(
+  processor: GeometryProcessor,
+  bytes: Uint8Array,
+  info: { originShift: IfcLiteVec3; wasmRtcOffset?: IfcLiteVec3; wasmRtcFrame?: RtcFrame },
+): AnnotationGeometry {
+  const rtc = info.wasmRtcOffset;
+  const frame: RtcFrame = info.wasmRtcFrame
+    ?? (rtc ? { ...rtc, needsShift: true } : { x: 0, y: 0, z: 0, needsShift: false });
+  try {
+    const collection = processor.parseSymbolicRepresentations(bytes, frame);
+    if (!collection) return emptyAnnotations();
+    try {
+      return collectAnnotations(collection, toVec3(info.originShift));
+    } finally {
+      collection.free();
+    }
+  } catch (error) {
+    console.warn("[ifc] annotations could not be read:", error);
+    return emptyAnnotations();
+  }
+}
+
+/**
+ * The model's `IfcGrid` axes and tags (`lib/ifc/grids.ts`), in the frame the
+ * mesh pass just used: IFC world metres → render `(x, z, −y)`, less the
+ * engine's RTC offset and then the render-frame shift, as the meshes were.
+ *
+ * Decoration, as annotations are: a grid that cannot be read is left out,
+ * with a warning, and the model still loads.
+ */
+function readGrids(
+  store: IfcDataStore,
+  info: { originShift: IfcLiteVec3; wasmRtcOffset?: IfcLiteVec3; lengthUnitScale?: number },
+): GridGeometry {
+  const rtc = info.wasmRtcOffset ?? { x: 0, y: 0, z: 0 };
+  const shift = info.originShift;
+  try {
+    return collectGrids(
+      {
+        entity(reference) {
+          const entity = resolveReference(store, reference as IfcAttributeValue | undefined);
+          if (!entity) return null;
+          return {
+            type: entity.type,
+            attr: (name) => {
+              const index = attributeIndex(entity.type, name);
+              return index >= 0 ? entity.attributes[index] : undefined;
+            },
+          };
+        },
+        idsOf: (type) => [...(store.entityIndex.byType.get(typeKey(type)) ?? [])],
+      },
+      {
+        unitScale: info.lengthUnitScale ?? store.lengthUnitScale ?? 1,
+        toRender: ([x, y, z]) => [
+          x - rtc.x - shift.x,
+          z - rtc.z - shift.y,
+          -(y - rtc.y) - shift.z,
+        ],
+      },
+    );
+  } catch (error) {
+    console.warn("[ifc] grids could not be read:", error);
+    return emptyGrids();
+  }
 }
 
 function toAabb(box: IfcLiteAabb): Aabb {
@@ -1733,9 +1812,11 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
 
     // `withMaterializedAsync` scopes the contiguous copy of the source to this
     // call, so a 200 MB model is not held twice for the life of the session.
-    const result = await store.source.withMaterializedAsync((bytes) =>
-      processor.process(bytes),
-    );
+    const { result, annotations } = await store.source.withMaterializedAsync(async (bytes) => {
+      const result = await processor.process(bytes);
+      return { result, annotations: readAnnotations(processor, bytes, result.coordinateInfo) };
+    });
+    const grids = readGrids(store, result.coordinateInfo);
 
     options.onProgress?.({ phase: "geometry", percent: 100 });
 
@@ -1758,6 +1839,8 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
           color: mesh.color,
           ...textures.of(mesh),
         })),
+      annotations,
+      grids,
       coordinates: {
         originShift: resolveRenderOriginShift(info),
         originalBounds: toAabb(info.originalBounds),
@@ -1996,7 +2079,13 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     // plain shift, which is a map conversion without rotation or scale.
     const geographicShift = info?.source === "rigidOperation" && info.projectedCRS?.kind === "geographic";
 
-    if (!info?.hasGeoreference || geographicShift) {
+    // With neither an IfcMapConversion nor an IfcProjectedCRS, the engine makes
+    // both up from IfcSite: longitude as eastings, latitude as northings, in
+    // EPSG:4326. The file states neither, so neither is passed on — it graded
+    // such a file LoGeoRef 50. The site itself is read separately above.
+    const madeUpFromSite = info?.source === "siteLocation";
+
+    if (!info?.hasGeoreference || geographicShift || madeUpFromSite) {
       return {
         // A WorldCoordinateSystem offset or a TrueNorth is georeferencing of a
         // sort (LoGeoRef 20/30); reporting "none" would hide it from the grader.
@@ -2033,6 +2122,8 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
             mapProjection: info.projectedCRS.mapProjection,
             mapZone: info.projectedCRS.mapZone,
             mapUnit: info.projectedCRS.mapUnit,
+            mapUnitScale: info.projectedCRS.mapUnitScale,
+            mapUnitResolved: info.projectedCRS.mapUnitResolved,
           }
         : undefined,
       angleToGridNorth:

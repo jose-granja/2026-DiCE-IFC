@@ -3,10 +3,16 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 
-import type { GeoreferenceView } from "@/lib/ifc/types";
+import type { GeoreferenceView, MapConversionView, ProjectedCrsView } from "@/lib/ifc/types";
 import { findVerticalCrs, useCrsIndex } from "@/lib/georef/crs-index";
-import { gradeGeoreferencing, resolveEpsgCode, siteDisagreement } from "@/lib/georef/logeoref";
-import { isSupportedCrs } from "@/lib/georef/transform";
+import {
+  gradeGeoreferencing,
+  mapUnitProblem,
+  parseEpsgCode,
+  resolveEpsgCode,
+  siteDisagreement,
+} from "@/lib/georef/logeoref";
+import { gridRotation, isSupportedCrs } from "@/lib/georef/transform";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +42,7 @@ export function GeorefReportPanel({ view }: { view: GeoreferenceView }) {
   const needsIndex = declared !== null && !isSupportedCrs(declared);
   const ready = useCrsIndex(/^EPSG:\d{4,6}$/i.test(verticalDatum ?? "") || needsIndex);
   const disagreement = siteDisagreement(view);
+  const unitProblem = mapUnitProblem(view);
   const verticalName = ready && verticalDatum ? findVerticalCrs(verticalDatum)?.name : undefined;
 
   return (
@@ -60,7 +67,9 @@ export function GeorefReportPanel({ view }: { view: GeoreferenceView }) {
       <ul className="divide-y">
         {report.checks.map((check) => (
           <li key={check.id} className="flex items-start gap-2.5 px-3 py-2.5">
-            <StatusIcon status={check.status} />
+            <StatusIcon
+              status={check.id === "projected-crs" && check.status === "pass" && unitProblem ? "warn" : check.status}
+            />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
                 {check.label}
@@ -68,11 +77,30 @@ export function GeorefReportPanel({ view }: { view: GeoreferenceView }) {
                   {t("logeoref", { level: check.level })}
                 </span>
               </p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
-                {check.key && t.has(`checks.${check.key}.detail`)
-                  ? t(`checks.${check.key}.detail`, check.params)
-                  : check.detail}
-              </p>
+              {/* A passing entity with its attributes listed needs no sentence repeating them. */}
+              {!(check.status === "pass" && LISTED_CHECKS.has(check.id)) && (
+                <p className="text-muted-foreground mt-0.5 text-xs">
+                  {check.key && t.has(`checks.${check.key}.detail`)
+                    ? t(`checks.${check.key}.detail`, check.params)
+                    : check.detail}
+                </p>
+              )}
+              {check.id === "map-conversion" && view.mapConversion && (
+                <MapConversionAttributes conversion={view.mapConversion} />
+              )}
+              {check.id === "projected-crs" && view.projectedCRS && (
+                <ProjectedCrsAttributes crs={view.projectedCRS} />
+              )}
+              {check.id === "projected-crs" && unitProblem && (
+                <div className="mt-1 text-xs" data-map-unit-warning={unitProblem.kind}>
+                  <p className="text-warning">
+                    {t(`mapUnit.${unitProblem.kind}`, {
+                      unit: unitProblem.kind === "other" ? unitProblem.unit : "",
+                    })}
+                  </p>
+                  <p className="text-muted-foreground mt-1 italic">{t("mapUnit.remedy")}</p>
+                </div>
+              )}
               {check.remedy && (
                 <p className="text-muted-foreground mt-1 text-xs italic">
                   {check.key && t.has(`checks.${check.key}.remedy`)
@@ -116,6 +144,87 @@ export function GeorefReportPanel({ view }: { view: GeoreferenceView }) {
         )}
       </ul>
     </div>
+  );
+}
+
+/** Checks whose entity is shown attribute by attribute. */
+const LISTED_CHECKS = new Set(["map-conversion", "projected-crs"]);
+
+/**
+ * The map conversion's attributes by their IFC names, and the angle its two
+ * rotation components make — nobody reads (0.98, 0.17) as 10°. The last three
+ * are optional: one the file leaves out shows IFC's default marked as not set,
+ * never as if it had been written.
+ */
+function MapConversionAttributes({ conversion }: { conversion: MapConversionView }) {
+  const t = useTranslations("viewer.georefPanel.reportPanel.attributes");
+  // Rounded to fit the narrow panel on one line; the exact value is the tooltip.
+  const length = (label: string, value: number): AttributeRow => [label, value.toFixed(3), String(value)];
+  const optional = (label: string, value: number | undefined, fallback: number): AttributeRow =>
+    value === undefined
+      ? [label, t("default", { value: fallback })]
+      : [label, String(Number(value.toFixed(10))), String(value)];
+
+  return (
+    <>
+      <AttributeList
+        entity="IfcMapConversion"
+        rows={[
+          length("Eastings", conversion.eastings),
+          length("Northings", conversion.northings),
+          length("OrthogonalHeight", conversion.orthogonalHeight),
+          optional("XAxisAbscissa", conversion.xAxisAbscissa, 1),
+          optional("XAxisOrdinate", conversion.xAxisOrdinate, 0),
+          [t("rotation"), `${gridRotation(conversion).degrees.toFixed(4)}°`],
+          optional("Scale", conversion.scale, 1),
+        ]}
+      />
+      <p className="text-muted-foreground mt-1 text-[11px]">{t("rotationHint")}</p>
+    </>
+  );
+}
+
+/** The projected CRS's attributes by their IFC names. */
+function ProjectedCrsAttributes({ crs }: { crs: ProjectedCrsView }) {
+  const t = useTranslations("viewer.georefPanel.reportPanel.attributes");
+  const text = (label: string, value: string | undefined): AttributeRow => [label, value?.trim() || t("notSet")];
+  // Only when the name does not already spell the code out.
+  const recognised = parseEpsgCode(crs.name) === null ? resolveEpsgCode(crs.name) : null;
+
+  return (
+    <AttributeList
+      entity="IfcProjectedCRS"
+      rows={[
+        text("Name", crs.name),
+        ...(recognised === null ? [] : [["EPSG", String(recognised)] satisfies AttributeRow]),
+        text("Description", crs.description),
+        text("GeodeticDatum", crs.geodeticDatum),
+        text("VerticalDatum", crs.verticalDatum),
+        text("MapProjection", crs.mapProjection),
+        text("MapZone", crs.mapZone),
+        text("MapUnit", crs.mapUnitResolved === false ? t("notRecognised") : crs.mapUnit),
+      ]}
+    />
+  );
+}
+
+type AttributeRow = [label: string, value: string, exact?: string];
+
+function AttributeList({ entity, rows }: { entity: string; rows: AttributeRow[] }) {
+  return (
+    <dl
+      className="text-muted-foreground mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs"
+      data-attributes={entity}
+    >
+      {rows.map(([label, value, exact]) => (
+        <div key={label} className="contents">
+          <dt>{label}</dt>
+          <dd className="text-right break-words tabular-nums" title={exact}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

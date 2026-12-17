@@ -203,7 +203,7 @@ function buildDiff(
   return [
     row(
       "IfcProjectedCRS.Name",
-      findCrs(before?.epsg)?.name ?? "—",
+      findCrs(before?.epsg ?? undefined)?.name ?? "—",
       findCrs(draft.epsg)?.name ?? "—",
     ),
     row(
@@ -243,27 +243,27 @@ function buildDiff(
     ),
     row(
       t("eastings"),
-      number(before?.conversion.eastings),
+      number(before?.conversion?.eastings),
       number(draft.conversion.eastings),
     ),
     row(
       t("northings"),
-      number(before?.conversion.northings),
+      number(before?.conversion?.northings),
       number(draft.conversion.northings),
     ),
     row(
       "OrthogonalHeight",
-      number(before?.conversion.orthogonalHeight),
+      number(before?.conversion?.orthogonalHeight),
       number(draft.conversion.orthogonalHeight),
     ),
     row(
       t("gridRotation"),
-      before ? `${gridRotation(before.conversion).degrees.toFixed(4)}°` : "—",
+      before?.conversion ? `${gridRotation(before.conversion).degrees.toFixed(4)}°` : "—",
       `${gridRotation(draft.conversion).degrees.toFixed(4)}°`,
     ),
     row(
       t("scale"),
-      number(before?.conversion.scale ?? (before ? 1 : undefined), 8),
+      number(before?.conversion ? (before.conversion.scale ?? 1) : undefined, 8),
       number(draft.conversion.scale ?? 1, 8),
     ),
   ];

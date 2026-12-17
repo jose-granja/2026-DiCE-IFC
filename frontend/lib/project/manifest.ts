@@ -30,6 +30,7 @@ import { lensListSchema } from "@/lib/lens/schema";
 import { TYPE_VISIBILITY_CATEGORIES } from "@/lib/viewer/type-visibility";
 import { GLOBE_IMAGERY, GLOBE_LAYERS } from "@/lib/viewer/globe-layers";
 import { DEFAULT_PROPERTY_DECIMALS, MAX_PROPERTY_DECIMALS } from "@/lib/viewer/property-format";
+import { ANNOTATION_LINE_WIDTH_RANGE, DEFAULT_ANNOTATION_LINE_WIDTH } from "@/lib/viewer/annotation-line-width";
 import { DEFAULT_LIGHT_PRESET, DEFAULT_SUN_AZIMUTH, LIGHT_PRESETS, LIGHT_RIGS } from "@/lib/viewer/lighting";
 import { CLOCK_TIME, ISO_DATE, isTimeZone, localTimeZone, todayIso } from "@/lib/viewer/sun-time";
 
@@ -230,6 +231,12 @@ export const projectManifestSchema = z.object({
           exposure: finite,
           edgesOn: z.boolean(),
           edgeWidth: finite,
+          // Absent in projects from before it existed: one pixel, as lines were then.
+          annotationLineWidth: finite
+            .min(ANNOTATION_LINE_WIDTH_RANGE.min)
+            .max(ANNOTATION_LINE_WIDTH_RANGE.max)
+            .catch(DEFAULT_ANNOTATION_LINE_WIDTH)
+            .default(DEFAULT_ANNOTATION_LINE_WIDTH),
           propertyDecimalPlaces: finite.int().min(0).max(MAX_PROPERTY_DECIMALS).default(DEFAULT_PROPERTY_DECIMALS),
         })
         .optional(),

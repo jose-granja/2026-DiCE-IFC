@@ -315,6 +315,20 @@ export function isTrivialMapConversion(conversion: MapConversionView): boolean {
   return conversion.eastings === 0 && conversion.northings === 0;
 }
 
+export type GeoreferencingEntity = "IfcProjectedCRS" | "IfcMapConversion";
+
+/**
+ * Which of the two entities a full georeference needs the file does not have.
+ * An equivalent the adapter reads as one of them (IFC2x3's
+ * `ePSet_MapConversion`, IFC 4.3's `IfcRigidOperation`) counts as present.
+ */
+export function missingGeoreferencing(view: GeoreferenceView): GeoreferencingEntity[] {
+  const missing: GeoreferencingEntity[] = [];
+  if (!view.projectedCRS) missing.push("IfcProjectedCRS");
+  if (!view.mapConversion) missing.push("IfcMapConversion");
+  return missing;
+}
+
 function checkMapConversion(view: GeoreferenceView): GeorefCheck[] {
   const checks: GeorefCheck[] = [];
   const conversion = view.mapConversion;
@@ -399,6 +413,32 @@ function checkMapConversion(view: GeoreferenceView): GeorefCheck[] {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Why the map coordinates may not be in metres, or null when they are.
+ *
+ * - `other`: `MapUnit` is a unit other than the metre;
+ * - `projectUnit`: there is no `MapUnit`, and then IFC takes the project's own
+ *   length unit, which is not the metre;
+ * - `unreadable`: there is a `MapUnit` the engine could not make out.
+ *
+ * Everything here reads eastings, northings and height as metres, so such a
+ * model may be drawn in the wrong place. They are not converted: files often
+ * state the project's millimetres over coordinates that are in metres, and
+ * those would move to a wrong place. Not part of the LoGeoRef grade either —
+ * a file in feet is fully georeferenced.
+ */
+export type MapUnitProblem = { kind: "other"; unit: string } | { kind: "projectUnit" | "unreadable" };
+
+export function mapUnitProblem(view: GeoreferenceView): MapUnitProblem | null {
+  const crs = view.projectedCRS;
+  if (!crs || !view.mapConversion) return null;
+  if (crs.mapUnit === undefined) {
+    return (view.lengthUnitScale ?? 1) === 1 ? null : { kind: "projectUnit" };
+  }
+  if (crs.mapUnitResolved === false) return { kind: "unreadable" };
+  return (crs.mapUnitScale ?? 1) === 1 ? null : { kind: "other", unit: crs.mapUnit };
+}
 
 /** A disagreement smaller than this is ordinary: the site point is not the IFC origin. */
 export const SITE_DISAGREEMENT_METRES = 50;

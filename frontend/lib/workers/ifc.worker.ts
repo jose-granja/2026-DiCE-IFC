@@ -191,7 +191,22 @@ const api = {
     ]);
     for (const rgba of pixelCopies.values()) transfers.push(rgba.buffer as ArrayBuffer);
 
-    return Comlink.transfer({ ...geometry, meshes }, transfers);
+    // Built in JS, not views into the heap, but copied anyway so the rule
+    // above stays one rule.
+    const annotations = geometry.annotations && {
+      ...geometry.annotations,
+      lines: geometry.annotations.lines.slice(),
+      lineOwners: geometry.annotations.lineOwners.slice(),
+    };
+    if (annotations) transfers.push(annotations.lines.buffer as ArrayBuffer, annotations.lineOwners.buffer as ArrayBuffer);
+
+    const grids = geometry.grids && {
+      ...geometry.grids,
+      lines: geometry.grids.lines.slice(),
+      lineOwners: geometry.grids.lineOwners.slice(),
+    };
+    if (grids) transfers.push(grids.lines.buffer as ArrayBuffer, grids.lineOwners.buffer as ArrayBuffer);
+    return Comlink.transfer({ ...geometry, meshes, annotations, grids }, transfers);
   },
 
   setEntityAttribute(

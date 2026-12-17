@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Sun, SlidersHorizontal, SquareDashed, ListChecks, Sparkles, Aperture } from "lucide-react";
+import { Sun, SlidersHorizontal, SquareDashed, ListChecks, Sparkles, Aperture, PencilRuler } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { MAX_PROPERTY_DECIMALS } from "@/lib/viewer/property-format";
+import { ANNOTATION_LINE_WIDTH_RANGE } from "@/lib/viewer/annotation-line-width";
 import { getActiveRenderer } from "@/lib/viewer/active-renderer";
 import {
   DEFAULT_DISPLAY_SETTINGS,
@@ -63,6 +64,7 @@ export function DisplaySettings() {
   const exposure = useDisplaySettingsStore((s) => s.exposure);
   const edgeWidth = useDisplaySettingsStore((s) => s.edgeWidth);
   const edgesOn = useDisplaySettingsStore((s) => s.edgesOn);
+  const annotationLineWidth = useDisplaySettingsStore((s) => s.annotationLineWidth);
   const propertyDecimalPlaces = useDisplaySettingsStore((s) => s.propertyDecimalPlaces);
   const realistic = useRealisticStore();
   const pathTrace = usePathTraceStore();
@@ -292,6 +294,30 @@ export function DisplaySettings() {
                 disabled={!edgesOn}
                 onValueChange={([value]) => applyEdges(true, value)}
               />
+            </div>
+          </div>
+
+          <div className="space-y-3" data-annotation-line-settings>
+            <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+              <PencilRuler className="h-3.5 w-3.5" aria-hidden />
+              {t("annotationLinesHeading")}
+            </h3>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm">{t("annotationLineWidthLabel")}</span>
+                <span className="text-muted-foreground text-xs tabular-nums">
+                  {annotationLineWidth.toFixed(1)} px
+                </span>
+              </div>
+              <Slider
+                aria-label={t("annotationLineWidthLabel")}
+                min={ANNOTATION_LINE_WIDTH_RANGE.min}
+                max={ANNOTATION_LINE_WIDTH_RANGE.max}
+                step={ANNOTATION_LINE_WIDTH_RANGE.step}
+                value={[annotationLineWidth]}
+                onValueChange={([value]) => change({ annotationLineWidth: value })}
+              />
+              <p className="text-muted-foreground text-xs">{t("annotationLinesHint")}</p>
             </div>
           </div>
 

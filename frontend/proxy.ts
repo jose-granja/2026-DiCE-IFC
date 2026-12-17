@@ -8,6 +8,7 @@ import {
   humanCheckConfig,
   verifyPass,
 } from "@/lib/human-check/pass";
+import { tileTemplateOrigin } from "@/lib/viewer/globe-layers";
 
 /**
  * Content-Security-Policy, with a per-request nonce.
@@ -80,6 +81,14 @@ export async function proxy(request: NextRequest) {
   const tileOrigin = process.env.NEXT_PUBLIC_TILE_ORIGIN ?? "";
 
   /**
+   * The OpenStreetMap raster tiles under the globe (ADR 003, amended
+   * 2026-12-16), from the same variable that puts "OpenStreetMap" in the map
+   * menu, so the two cannot drift apart. Cesium loads them as images, so they
+   * need `img-src`; `connect-src` too, for when it fetches them as blobs.
+   */
+  const osmTileOrigin = tileTemplateOrigin(process.env.NEXT_PUBLIC_OSM_TILE_URL ?? "");
+
+  /**
    * Cesium ion — terrain, 3D tiles and the Google Maps 2D map, which ion
    * proxies through `assets.ion.cesium.com` — only when a token is configured.
    *
@@ -136,11 +145,11 @@ export async function proxy(request: NextRequest) {
   const turnstile = humanCheck && pathname === CHECK_PATH ? TURNSTILE_ORIGIN : "";
 
   // The texture library is this origin's own (`/texture-library/`, ADR 016).
-  const connect = ["'self'", tileOrigin, ionOrigins, companion, turnstile]
+  const connect = ["'self'", tileOrigin, osmTileOrigin, ionOrigins, companion, turnstile]
     .filter(Boolean)
     .join(" ");
 
-  const images = ["'self'", "blob:", "data:", tileOrigin, ionOrigins]
+  const images = ["'self'", "blob:", "data:", tileOrigin, osmTileOrigin, ionOrigins]
     .filter(Boolean)
     .join(" ");
 

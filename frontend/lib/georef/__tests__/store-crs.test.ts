@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { EMPTY_CONVERSION, EMPTY_CRS_FIELDS, hasChanges, useGeorefStore } from "../store";
+import { draftFromFile, EMPTY_CONVERSION, EMPTY_CRS_FIELDS, hasChanges, useGeorefStore } from "../store";
 
 const placement = (verticalDatum = "") => ({
   epsg: 3763,
@@ -62,5 +62,36 @@ describe("IfcSite location in the draft", () => {
     store.setDraft(withSite({ latitude: 1, longitude: 2, elevation: 3 }));
     store.patchSite({ elevation: 9 });
     expect(useGeorefStore.getState().draft?.site).toEqual({ latitude: 1, longitude: 2, elevation: 9 });
+  });
+});
+
+describe("a file that does not state its CRS or map conversion", () => {
+  beforeEach(() => useGeorefStore.getState().reset());
+
+  const site = { latitude: 41.5, longitude: -8.4, elevation: 190 };
+
+  it("starts from the default CRS and a zero conversion, keeping the site", () => {
+    const draft = draftFromFile({ epsg: null, conversion: null, site });
+    expect(draft).toMatchObject({ epsg: 3763, conversion: EMPTY_CONVERSION, site });
+  });
+
+  it("starts from the CRS the file declares when only the conversion is missing", () => {
+    expect(draftFromFile({ epsg: 25829, conversion: null }).epsg).toBe(25829);
+  });
+
+  it("counts the missing entities as changes: an export would add them", () => {
+    const file = { epsg: null, conversion: null, site };
+    expect(hasChanges(file, draftFromFile(file))).toBe(true);
+    expect(hasChanges({ ...file, epsg: 3763 }, draftFromFile(file))).toBe(true);
+  });
+
+  it("reverts to that starting point, not to an empty editor", () => {
+    const store = useGeorefStore.getState();
+    const file = { epsg: null, conversion: null, site };
+    store.setOriginal(file);
+    store.setDraft(draftFromFile(file));
+    store.patchConversion({ eastings: 5 });
+    store.revert();
+    expect(useGeorefStore.getState().draft).toEqual(draftFromFile(file));
   });
 });
