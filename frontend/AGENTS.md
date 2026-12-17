@@ -305,8 +305,9 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
   exporter's version — one entry not in `Keyword [value]` form hid the
   ReferenceView from the header check. Re-check with ifcopenshell's validator
   (`express_rules`) and the rules above after any change. Its WFS/WMS counterpart is
-  `OGC_EXAMPLE_URL` (Gaia's open data GeoServer, which covers its site),
-  offered under the GIS tab's service URL: choosing it only fills the field.
+  `OGC_EXAMPLE_URL` (DGT's WFS of Gaia's land-use map, CRUS, which covers
+  its site), offered under the GIS tab's service URL: choosing it only fills
+  the field.
 - **`.panel-tabs` collapses labels to icons** by container query when a panel is
   narrow. The label is *visually* hidden, never `display: none` — that would
   drop the word from the accessibility tree and leave the tab named only by an

@@ -1543,7 +1543,7 @@
           "invalidFeatureFile": "Este arquivo não é uma camada WFS salva válida.",
           "invalidCertificate": "Não foi possível verificar o certificado HTTPS do serviço. Use um endereço com um certificado válido."
         },
-        "example": "Exemplo (WFS e WMS, Vila Nova de Gaia):"
+        "example": "Exemplo (WFS, uso do solo em Vila Nova de Gaia):"
       }
     },
     "idsPanel": {
