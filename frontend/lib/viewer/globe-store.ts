@@ -26,7 +26,14 @@ import { getActiveRenderer } from "./active-renderer";
 import { createGlobe, type Globe, type GlobeLayer } from "./globe";
 import { getGlobeCanvas } from "./globe-canvas";
 
-import { GLOBE_IMAGERY, GLOBE_LAYERS, type GlobeImageryId, type GlobeLayerId } from "./globe-layers";
+import {
+  GLOBE_IMAGERY,
+  GLOBE_LAYERS,
+  defaultImagery,
+  drawableImagery,
+  type GlobeImageryId,
+  type GlobeLayerId,
+} from "./globe-layers";
 
 export { GLOBE_IMAGERY, GLOBE_LAYERS, type GlobeImageryId, type GlobeLayerId };
 
@@ -34,7 +41,7 @@ export type GlobeSettings = {
   layer: GlobeLayerId;
   assetId: string;
   url: string;
-  /** The map draped over the terrain; a road map unless the user chose otherwise. */
+  /** The map draped over the terrain; OpenStreetMap when configured, else Google's road map, unless the user chose otherwise. */
   imagery: GlobeImageryId;
 };
 
@@ -95,7 +102,7 @@ export const useGlobeStore = create<GlobeState>((set, get) => ({
   layer: "terrain",
   assetId: "",
   url: "",
-  imagery: "roadmap",
+  imagery: defaultImagery(),
   on: false,
   phase: null,
   origin: null,
@@ -219,6 +226,8 @@ export const useGlobeStore = create<GlobeState>((set, get) => ({
     set({ on: false, phase: null, pending: false });
   },
 
-  restore: (settings, turnOn) => set({ ...settings, pending: turnOn, pendingOutcome: null }),
+  // A project saved where OSM was configured may open where it is not.
+  restore: (settings, turnOn) =>
+    set({ ...settings, imagery: drawableImagery(settings.imagery), pending: turnOn, pendingOutcome: null }),
   finishPending: (outcome) => set({ pending: false, pendingOutcome: outcome }),
 }));

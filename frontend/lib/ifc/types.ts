@@ -207,8 +207,67 @@ export type CoordinateInfo = {
   lengthUnitScale?: number;
 };
 
+/**
+ * A label of an `IfcAnnotation` (`IfcTextLiteral`), drawn facing the camera
+ * at its insertion point, as on ifclite.com.
+ */
+export type AnnotationText = {
+  expressId: ExpressId;
+  /** Already decoded; may hold line breaks. */
+  content: string;
+  /** Insertion point, in the same render frame as the meshes. */
+  position: Vec3;
+  /** Text height, metres. */
+  height: number;
+  /** IFC `BoxAlignment` as written (`bottom-left`, `center`, `top-right`, …). */
+  alignment: string;
+  /** Linear RGBA in 0–1, when the model styles the text. */
+  colour?: [number, number, number, number];
+};
+
+/**
+ * The curves and text of a model's `IfcAnnotation`s — dimensions, leaders,
+ * labels — which have no surface and so are not in `meshes`. Their fill areas
+ * are: the engine meshes those with everything else. See `lib/ifc/annotations.ts`.
+ */
+export type AnnotationGeometry = {
+  /** Line list, xyz per vertex, two vertices per segment, in the meshes' render frame. */
+  lines: Float32Array;
+  /** The owning `IfcAnnotation` of each vertex of `lines`. */
+  lineOwners: Uint32Array;
+  texts: AnnotationText[];
+};
+
+/**
+ * A grid axis's tag, drawn in a bubble just past one end of the axis
+ * (`lib/ifc/grids.ts`). Both ends get one.
+ */
+export type GridTag = {
+  /** The `IfcGrid` the axis belongs to: what hiding and selection act on. */
+  expressId: ExpressId;
+  /** `IfcGridAxis.AxisTag`. */
+  label: string;
+  /** The axis's end, in the meshes' render frame. */
+  end: Vec3;
+  /** Unit vector pointing away from the axis at `end`, render frame. */
+  direction: Vec3;
+};
+
+/** A model's `IfcGrid` axes, which have no surface and so are not in `meshes`. */
+export type GridGeometry = {
+  /** Line list, xyz per vertex, two vertices per segment, in the meshes' render frame. */
+  lines: Float32Array;
+  /** The owning `IfcGrid` of each vertex of `lines`. */
+  lineOwners: Uint32Array;
+  tags: GridTag[];
+};
+
 export type ModelGeometry = {
   meshes: MeshView[];
+  /** `IfcAnnotation` curves and text; absent from an engine that cannot read them. */
+  annotations?: AnnotationGeometry;
+  /** `IfcGrid` axes and their tags; absent from an engine that cannot read them. */
+  grids?: GridGeometry;
   coordinates: CoordinateInfo;
   totalTriangles: number;
   totalVertices: number;
@@ -600,6 +659,10 @@ export type ProjectedCrsView = {
   mapProjection?: string;
   mapZone?: string;
   mapUnit?: string;
+  /** Metres per `mapUnit`. */
+  mapUnitScale?: number;
+  /** False when the file names a unit the engine could not read: `mapUnit` is then its default, not the file's. */
+  mapUnitResolved?: boolean;
 };
 
 export type SiteLocationView = {

@@ -32,8 +32,8 @@
       {
         "what": "Map tiles, terrain and 3D buildings",
         "when": "Only when you turn on the 3D world context in the GIS tab (a restored project asks first), and only if this deployment has a Cesium ion token",
-        "where": "Cesium ion (api.cesium.com, assets.ion.cesium.com), which also passes on the Google Maps 2D map (road map or satellite); Google (tile.googleapis.com) only when you choose Google Photorealistic 3D",
-        "why": "To show the model on its real site: terrain, OSM buildings and a road map or satellite imagery underneath. Tile requests reveal roughly where you are looking — that is, where the building is — and are tied to this deployment's ion token. The Google map is requested through ion, so Google is not contacted directly for it; choosing “No map” leaves only terrain. ion's and Google's credits, with Google's logo, stay on screen while their data is shown. No model geometry, property or file is sent."
+        "where": "Cesium ion (api.cesium.com, assets.ion.cesium.com), which also passes on the Google Maps 2D map (road map or satellite); Google (tile.googleapis.com) only when you choose Google Photorealistic 3D; the OpenStreetMap map, the default, from the tile service this deployment configures (named in the map credit)",
+        "why": "To show the model on its real site: terrain, OSM buildings and a road map or satellite imagery underneath. Tile requests reveal roughly where you are looking — that is, where the building is — and are tied to this deployment's ion token. The Google map is requested through ion, so Google is not contacted directly for it; choosing “No map” leaves only terrain. ion's and Google's credits, with Google's logo, stay on screen while their data is shown. The OpenStreetMap map is requested straight from that tile service, which therefore also learns roughly where you are looking. No model geometry, property or file is sent."
       },
       {
         "what": "A request for the texture library's list, then for the textures chosen for the model's materials, by their ids. They show which textures were wanted, never a material name, a colour or anything else from the model",
@@ -689,6 +689,9 @@
       "edgesHeading": "Edges",
       "edgesToggle": "Show edges",
       "edgeWidthLabel": "Edge width",
+      "annotationLinesHeading": "Annotations and grids",
+      "annotationLineWidthLabel": "Line width",
+      "annotationLinesHint": "Dimensions, leaders and grid axes",
       "propertiesHeading": "Properties",
       "decimalPlacesLabel": "Decimal places",
       "decimalPlacesHint": "Round property and quantity values with units, and the QTO results, to this many decimal places.",
@@ -1170,7 +1173,26 @@
         "points": "Points"
       },
       "readingGeoreferencing": "Reading the model's georeferencing…",
+      "missing": {
+        "title": "Georeferencing information is missing",
+        "both": "This file has no IfcProjectedCRS and no IfcMapConversion, so the model's position on the map is unknown. Set both in Place and export a corrected IFC.",
+        "projectedCrs": "This file has no IfcProjectedCRS, so its map coordinates have no stated reference system. Set it in Place and export a corrected IFC.",
+        "mapConversion": "This file has no IfcMapConversion, so the model's position in its projected CRS is unknown. Set it in Place and export a corrected IFC."
+      },
       "reportPanel": {
+        "mapUnit": {
+          "other": "MapUnit is {unit}, but this app reads eastings, northings and height as metres. The model may be shown in the wrong place.",
+          "projectUnit": "MapUnit is not set, so IFC takes the project's length unit, which is not the metre. This app reads eastings, northings and height as metres, so the model may be shown in the wrong place.",
+          "unreadable": "MapUnit could not be read. This app reads eastings, northings and height as metres, so the model may be shown in the wrong place.",
+          "remedy": "Check the values in Place: convert them if they are not in metres, then export a corrected IFC, which states the metre as MapUnit."
+        },
+        "attributes": {
+          "rotation": "Grid rotation",
+          "notSet": "Not set",
+          "notRecognised": "Not recognised",
+          "default": "{value} (not set)",
+          "rotationHint": "Grid rotation is the angle from the map's east axis to the model's X axis, counter-clockwise."
+        },
         "verticalDatum": "Vertical datum",
         "verticalDatumNotSet": "Not set — orthogonal heights have no stated reference.",
         "siteDisagreement": "IfcSite and IfcMapConversion disagree",
@@ -1371,13 +1393,14 @@
       "imagery": {
         "label": "Map",
         "options": {
+          "osm": "OpenStreetMap",
           "roadmap": "Google road map",
           "satellite": "Google satellite",
           "satellite-labels": "Google satellite with labels",
           "none": "No map (terrain only)"
         },
         "notUnderPhotorealistic": "Google Photorealistic 3D covers the ground itself, so no map is drawn under it.",
-        "failed": "The Google map could not be loaded: {message}"
+        "failed": "The map could not be loaded: {message}"
       }
     },
     "gisAreas": {
@@ -1701,11 +1724,14 @@
         "providers": {
           "terrain": "Cesium ion",
           "terrainGoogle": "Cesium ion, with Google's map through Cesium ion",
+          "terrainOsm": "Cesium ion, with the OpenStreetMap map from {mapHost}",
           "ion": "Cesium ion",
           "ionGoogle": "Cesium ion, with Google's map through Cesium ion",
+          "ionOsm": "Cesium ion, with the OpenStreetMap map from {mapHost}",
           "google": "Google, through Cesium ion",
           "url": "{host}",
-          "urlGoogle": "{host}, and Cesium ion for Google's map"
+          "urlGoogle": "{host}, and Cesium ion for Google's map",
+          "urlOsm": "{host}, and {mapHost} for the OpenStreetMap map"
         }
       },
       "errors": {
@@ -3034,7 +3060,7 @@
       "rows": {
         "osm": {
           "name": "OpenStreetMap",
-          "text": "© OpenStreetMap contributors. Map data is available under the Open Database Licence (ODbL). Shown with OSM buildings and in OpenStreetMap-based imagery and basemaps."
+          "text": "© OpenStreetMap contributors. Map data is available under the Open Database Licence (ODbL). Shown with OSM buildings and in the OpenStreetMap map under the terrain, the default map when this deployment configures an OSM tile service."
         },
         "openfreemap": {
           "name": "OpenFreeMap",

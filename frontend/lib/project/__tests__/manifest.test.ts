@@ -116,6 +116,17 @@ describe("project.json", () => {
       expect(() => parse({ ...minimal, viewer: { display: { ...display, propertyDecimalPlaces: digits } } })).toThrow(ProjectFormatError);
     }
   });
+
+  it("keeps the annotation line width, one pixel in older projects and out of range", () => {
+    const display = { lightIntensity: 1, exposure: 0.75, edgesOn: true, edgeWidth: 1 };
+    const width = (value?: unknown) =>
+      parse({ ...minimal, viewer: { display: value === undefined ? display : { ...display, annotationLineWidth: value } } })
+        .viewer.display?.annotationLineWidth;
+    expect(width()).toBe(1);
+    expect(width(3.5)).toBe(3.5);
+    expect(width(40)).toBe(1);
+    expect(width("thick")).toBe(1);
+  });
 });
 
 it("restores old context projects with default appearance and validates new styles", () => {

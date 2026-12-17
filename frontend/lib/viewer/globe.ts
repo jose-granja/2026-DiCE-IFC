@@ -52,7 +52,7 @@ import * as THREE from "three";
 import { ensureEgm96Grid, toEllipsoidalHeight, type Egm96Grid } from "@/lib/georef/geoid";
 import type { WgsPoint } from "@/lib/georef/transform";
 import { trackGlobeLoading, type GlobeLoadingState } from "./globe-loading";
-import { GOOGLE_2D_ASSETS, type GlobeImageryId } from "./globe-layers";
+import { GOOGLE_2D_ASSETS, isGoogleImagery, osmTileCredit, osmTileUrl, type GlobeImageryId } from "./globe-layers";
 
 export const CESIUM_ION_API = "https://api.cesium.com";
 export const CESIUM_ION_ASSETS = "https://assets.ion.cesium.com";
@@ -119,7 +119,7 @@ export type Globe = {
   setSun: (sun: GlobeSun) => void;
   /** Swap what is drawn. Rejects with a message fit to show the user. */
   setLayer: (layer: GlobeLayer) => Promise<void>;
-  /** Swap the map draped over the terrain (Google Maps 2D through ion), or take it away. */
+  /** Swap the map draped over the terrain (OpenStreetMap, or Google Maps 2D through ion), or take it away. */
   setImagery: (imagery: GlobeImageryId) => Promise<void>;
   /** Required by ion's and Google's terms wherever their data is shown. */
   getAttribution: () => string;
@@ -324,8 +324,9 @@ export async function createGlobe(container: HTMLElement): Promise<Globe> {
   scene.globe.clippingPlanes = globeClippingPlanes;
 
   /*
-    Base imagery: Google Maps 2D, through Cesium ion (ADR 003, amended
-    2026-11-04).
+    Base imagery: OpenStreetMap from the deployment's own raster tile service
+    when it names one (the default then), or Google Maps 2D through Cesium ion
+    (ADR 003, amended 2026-11-04 and 2026-12-16).
 
     It was MapTiler's OpenStreetMap raster style, under its own key and CSP
     origin. ion now carries Google's 2D maps as ordinary assets (`globe-layers.ts`
@@ -336,6 +337,9 @@ export async function createGlobe(container: HTMLElement): Promise<Globe> {
     `dev.virtualearth.net`) and OSM's own tile server stay out for the reasons
     the ADR gives.
 
+    The OSM tiles come from `NEXT_PUBLIC_OSM_TILE_URL`, whose origin `proxy.ts`
+    adds to the CSP from the same variable — never OSM's own tile server.
+
     One layer at a time, swapped by `setImagery`. Hidden under Google
     Photorealistic 3D Tiles, which cover the ground themselves: drawing it there
     would only spend tile requests on a map nobody can see.
@@ -343,7 +347,7 @@ export async function createGlobe(container: HTMLElement): Promise<Globe> {
   let imagery: {
     kind: Exclude<GlobeImageryId, "none">;
     layer: InstanceType<typeof Cesium.ImageryLayer>;
-    provider: InstanceType<typeof Cesium.Google2DImageryProvider>;
+    provider: InstanceType<typeof Cesium.Google2DImageryProvider> | InstanceType<typeof Cesium.UrlTemplateImageryProvider>;
   } | null = null;
   let imageryGeneration = 0;
   const removeImagery = () => {
@@ -367,7 +371,7 @@ export async function createGlobe(container: HTMLElement): Promise<Globe> {
    */
   let viewportCredit = { key: "", text: "" };
   const refreshViewportCredit = () => {
-    if (!imagery) return;
+    if (!imagery || !isGoogleImagery(imagery.kind)) return;
     const provider = imagery.provider as unknown as {
       _resource?: { getDerivedResource: (options: object) => { fetchJson: () => Promise<{ copyright?: unknown }> } };
       _viewportUrl?: string;
@@ -875,26 +879,44 @@ export async function createGlobe(container: HTMLElement): Promise<Globe> {
       if (layerKind === "google-photorealistic") parts.push("© Google");
       if (layerKind === "terrain" || layerKind === "osm-buildings") parts.push("terrain via Cesium ion");
       if (imagery && imageryVisible()) {
-        // Polled by the panel every couple of seconds: a moved camera asks again.
-        refreshViewportCredit();
-        parts.push(viewportCredit.text || "© Google");
+        if (imagery.kind === "osm") {
+          // ODbL: the credit goes wherever the map is; the tile service's own, if it wants one.
+          if (!parts.includes("© OpenStreetMap contributors")) parts.push("© OpenStreetMap contributors");
+          const credit = osmTileCredit();
+          if (credit) parts.push(credit);
+        } else {
+          // Polled by the panel every couple of seconds: a moved camera asks again.
+          refreshViewportCredit();
+          parts.push(viewportCredit.text || "© Google");
+        }
       }
       return parts.join(" · ");
     },
 
     async setImagery(next) {
       const generation = ++imageryGeneration;
-      if (next === "none" || !token) {
+      const osmUrl = osmTileUrl();
+      // OSM needs no ion token, only its own service; Google's maps need the token.
+      if (next === "none" || (next === "osm" ? !osmUrl : !token)) {
         removeImagery();
         return;
       }
       if (imagery?.kind === next) return;
-      const { assetId, mapType } = GOOGLE_2D_ASSETS[next];
-      const provider = await Cesium.Google2DImageryProvider.fromIonAssetId({
-        assetId: String(assetId),
-        mapType,
-        ...mapLocale(),
-      });
+      let provider: NonNullable<typeof imagery>["provider"];
+      if (next === "osm") {
+        provider = new Cesium.UrlTemplateImageryProvider({
+          url: osmUrl,
+          // OSM's raster tiles stop at 19; past that Cesium magnifies the last level.
+          maximumLevel: 19,
+        });
+      } else {
+        const { assetId, mapType } = GOOGLE_2D_ASSETS[next];
+        provider = await Cesium.Google2DImageryProvider.fromIonAssetId({
+          assetId: String(assetId),
+          mapType,
+          ...mapLocale(),
+        });
+      }
       // A later choice, or the globe going away, wins over this one.
       if (disposed || generation !== imageryGeneration) return;
       removeImagery();

@@ -30,7 +30,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { linkAttribution } from "@/lib/viewer/attribution";
 import { ionConfigured } from "@/lib/viewer/globe";
-import { GLOBE_IMAGERY, getGlobe, useGlobeStore, type GlobeImageryId, type GlobeLayerId } from "@/lib/viewer/globe-store";
+import { availableImagery, isGoogleImagery } from "@/lib/viewer/globe-layers";
+import { getGlobe, useGlobeStore, type GlobeImageryId, type GlobeLayerId } from "@/lib/viewer/globe-store";
 import type { WgsPoint } from "@/lib/georef/transform";
 import type { GlobeLoadingState } from "@/lib/viewer/globe-loading";
 import LoadingProgress from "./LoadingProgress";
@@ -82,7 +83,7 @@ export function GlobeControls({
   const configured = ionConfigured();
   // Google Photorealistic covers the ground itself, so the map is not drawn under it.
   const mapApplies = layer !== "google-photorealistic";
-  const showsGoogle = on && (layer === "google-photorealistic" || imagery !== "none");
+  const showsGoogle = on && (layer === "google-photorealistic" || isGoogleImagery(imagery));
 
   const chooseImagery = async (next: GlobeImageryId) => {
     const outcome = await useGlobeStore.getState().setImagery(next);
@@ -217,7 +218,7 @@ export function GlobeControls({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {GLOBE_IMAGERY.map((id) => (
+                {availableImagery().map((id) => (
                   <SelectItem key={id} value={id}>
                     {t(`imagery.options.${id}`)}
                   </SelectItem>

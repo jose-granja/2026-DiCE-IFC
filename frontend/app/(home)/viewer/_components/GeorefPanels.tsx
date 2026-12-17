@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DEFAULT_EPSG } from "@/config";
 import { isTrivialMapConversion, resolveEpsgCode } from "@/lib/georef/logeoref";
-import { useGeorefStore } from "@/lib/georef/store";
+import { draftFromFile, useGeorefStore, type FilePlacement } from "@/lib/georef/store";
 import { loadCrsIndex } from "@/lib/georef/crs-index";
 import {
   gridConvergence,
@@ -26,6 +26,7 @@ import { useViewerStore } from "@/lib/viewer/store";
 import type { Vec3 } from "@/lib/ifc/types";
 
 import GeorefReportPanel from "@/app/(home)/georef/_components/GeorefReportPanel";
+import MissingGeorefWarning from "@/app/(home)/georef/_components/MissingGeorefWarning";
 import ControlPointsPanel from "@/app/(home)/georef/_components/ControlPointsPanel";
 import PlacementEditor from "@/app/(home)/georef/_components/PlacementEditor";
 import WriteBackPanel from "@/app/(home)/georef/_components/WriteBackPanel";
@@ -84,31 +85,15 @@ export function GeorefPanels() {
         mapProjection: fromFile?.mapProjection ?? "",
         mapZone: fromFile?.mapZone ?? "",
       };
-      const placement = georeference.mapConversion
-        ? {
-            epsg: epsg && isSupportedCrs(epsg) ? epsg : DEFAULT_EPSG,
-            conversion: georeference.mapConversion,
-            crs,
-            site,
-          }
-        : null;
+      const file: FilePlacement = {
+        epsg: !fromFile ? null : epsg && isSupportedCrs(epsg) ? epsg : DEFAULT_EPSG,
+        conversion: georeference.mapConversion ?? null,
+        crs,
+        site,
+      };
 
-      setOriginal(placement);
-      setDraft(
-        placement ?? {
-          crs,
-          site,
-          epsg: DEFAULT_EPSG,
-          conversion: {
-            eastings: 0,
-            northings: 0,
-            orthogonalHeight: 0,
-            xAxisAbscissa: 1,
-            xAxisOrdinate: 0,
-            scale: 1,
-          },
-        },
-      );
+      setOriginal(file);
+      setDraft(draftFromFile(file));
     };
 
     // A model in a system outside the curated list is only recognised once the
@@ -192,7 +177,15 @@ export function GeorefPanels() {
     if (!renderer || !id) return;
 
     let position: [number, number, number] | null = null;
-    if (draft && siteLatitude !== null && siteLongitude !== null && isSupportedCrs(draft.epsg)) {
+    // Without real map coordinates there is nothing to measure the site from:
+    // the pin would land hundreds of kilometres off, at the CRS's scale.
+    if (
+      draft &&
+      !isTrivialMapConversion(draft.conversion) &&
+      siteLatitude !== null &&
+      siteLongitude !== null &&
+      isSupportedCrs(draft.epsg)
+    ) {
       try {
         const local = wgs84ToLocal(
           { latitude: siteLatitude, longitude: siteLongitude },
@@ -256,6 +249,7 @@ export function GeorefPanels() {
           </p>
         ) : (
           <Tabs defaultValue="report" className="flex min-h-0 flex-1 flex-col">
+            {georeference && <MissingGeorefWarning view={georeference} />}
             <TabsList className="m-2 grid grid-cols-3 bg-transparent p-0">
               <TabsTrigger value="report" className="text-xs">
                 {t("tabs.report")}

@@ -41,7 +41,13 @@ test("the terrain carries Google's road map, through ion, with Google's logo and
   const requests = watchRequests(page);
   await showGlobe(page);
 
-  // A road map unless the user chose otherwise.
+  // Google's road map is the default only without an OSM tile service; with
+  // one, OpenStreetMap is, and Google's maps are the alternative to choose.
+  if (process.env.NEXT_PUBLIC_OSM_TILE_URL) {
+    await expect(page.getByLabel("Map", { exact: true })).toContainText("OpenStreetMap");
+    await page.getByLabel("Map", { exact: true }).click();
+    await page.getByRole("option", { name: "Google road map", exact: true }).click();
+  }
   await expect(page.getByLabel("Map", { exact: true })).toContainText("Google road map");
   await expect.poll(() => requests.to("assets.ion.cesium.com/proxy/3830184").length, { timeout: 60_000 }).toBeGreaterThan(0);
 
@@ -74,6 +80,10 @@ test("no map leaves only terrain, and Google's credit goes with it", async ({ pa
   test.setTimeout(150_000);
   await showGlobe(page);
   const attribution = page.locator("[data-globe-attribution]");
+  if (process.env.NEXT_PUBLIC_OSM_TILE_URL) {
+    await page.getByLabel("Map", { exact: true }).click();
+    await page.getByRole("option", { name: "Google road map", exact: true }).click();
+  }
   await expect(page.locator("[data-globe-google-logo]")).toBeVisible({ timeout: 30_000 });
 
   await page.getByLabel("Map", { exact: true }).click();

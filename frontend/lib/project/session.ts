@@ -605,7 +605,7 @@ export async function restoreProject(
   const globe = viewer.globe;
   if (globe) {
     useGlobeStore.getState().restore(
-      { layer: globe.layer, assetId: globe.assetId, url: globe.url, imagery: globe.imagery ?? "roadmap" },
+      { layer: globe.layer, assetId: globe.assetId, url: globe.url, imagery: globe.imagery ?? "roadmap" }, // absent: saved when Google's road map was the only default
       globe.on && allowGlobe,
     );
   }

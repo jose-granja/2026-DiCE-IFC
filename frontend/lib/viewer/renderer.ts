@@ -54,7 +54,10 @@ import {
  */
 const EARTH_SCALE_FAR = 40_000_000;
 
-import type { MeshView, Vec3 } from "@/lib/ifc/types";
+import type { AnnotationGeometry, GridGeometry, MeshView, Vec3 } from "@/lib/ifc/types";
+import { AnnotationLayer } from "./annotation-layer";
+import { GridLayer } from "./grid-layer";
+import { DEFAULT_ANNOTATION_LINE_WIDTH } from "./annotation-line-width";
 import { cutRegions } from "./section-cut";
 import { DEFAULT_EDGE_COLOUR, DEFAULT_EDGE_WIDTH } from "./edges";
 import { PointCloudEdl, POINT_CLOUD_EDL_LAYER } from "./point-edl";
@@ -554,6 +557,14 @@ ${
 // IFC Lite's default selection blue (#4d99ff). THREE.Color decodes the CSS
 // value to linear RGB, which is also the colour-space of our vertex buffers.
 const SELECTION_COLOUR = new THREE.Color("#4d99ff");
+/** How close to an annotation line a click selects it, in screen pixels. */
+const ANNOTATION_PICK_PX = 5;
+
+/** A backdrop dark enough to want light annotation ink. */
+function isDark(colour: string): boolean {
+  const { r, g, b } = new THREE.Color(colour);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}
 const MEASURE_COLOUR = new THREE.Color("#1b6ea8");
 // Angle and area overlays get their own colour: they are still measurement
 // annotations (see MEASURE_COLOUR above) but need to read as visually
@@ -977,6 +988,10 @@ type ModelScene = {
   textures: THREE.Texture[];
   /** Elements with an own texture on any of their parts: realistic materials leaves them alone. */
   ownTextured: Set<number>;
+  /** `IfcAnnotation` curves and labels (`annotation-layer.ts`), when the model has any. */
+  annotations?: AnnotationLayer;
+  /** `IfcGrid` axes and tag bubbles (`grid-layer.ts`), when the model has any. */
+  grids?: GridLayer;
   /** The last `setEntityVisibility`, so the envelope can rebuild the index with it. */
   visibility?: {
     isVisible: (expressId: number) => boolean;
@@ -1366,6 +1381,8 @@ export class ViewerRenderer {
   /** Grid convergence at `globeOrigin`, radians — see `lib/georef/transform.ts`. */
   private globeNorthCorrection = 0;
   private backgroundColour = "#1a1b26";
+  /** Annotation and grid lines, CSS pixels (Display settings). */
+  private annotationLineWidth = DEFAULT_ANNOTATION_LINE_WIDTH;
   /** Far plane for the model alone, restored when the globe is switched off. */
   private modelFar = 10_000;
   private perspectiveFov = 60;
@@ -1601,6 +1618,10 @@ export class ViewerRenderer {
       originShift?: Vec3;
       /** The images in the model's `.ifczip`, by `imageKey`, for its `IfcImageTexture`s. */
       images?: ReadonlyMap<string, Uint8Array>;
+      /** `IfcAnnotation` curves and text, in the meshes' frame. */
+      annotations?: AnnotationGeometry;
+      /** `IfcGrid` axes and tags, in the meshes' frame. */
+      grids?: GridGeometry;
     } = {},
   ): OwnTextureReport {
     this.removeModel(modelId);
@@ -1677,6 +1698,16 @@ export class ViewerRenderer {
       group.add(mesh);
     });
 
+    const annotations = options.annotations
+      && (options.annotations.lines.length > 0 || options.annotations.texts.length > 0)
+      ? new AnnotationLayer(options.annotations, this.clipPlanes, isDark(this.backgroundColour), this.annotationLineWidth)
+      : undefined;
+    if (annotations) group.add(annotations.object);
+    const grids = options.grids && options.grids.lines.length > 0
+      ? new GridLayer(options.grids, this.clipPlanes, isDark(this.backgroundColour), this.annotationLineWidth)
+      : undefined;
+    if (grids) group.add(grids.object);
+
     this.scene.add(group);
     this.markSectionCapsDirty();
     const ownTextured = new Set<number>();
@@ -1689,7 +1720,11 @@ export class ViewerRenderer {
       ranges,
       textures: own.created,
       ownTextured,
+      annotations,
+      grids,
     });
+    this.publishAnnotationCounts();
+    if (annotations || grids) this.repaintColours();
     return own.report;
   }
 
@@ -1845,10 +1880,36 @@ export class ViewerRenderer {
       batch.ghost?.geometry.dispose();
     }
     for (const texture of model.textures) texture.dispose();
+    model.annotations?.dispose();
+    model.grids?.dispose();
     disposeObject(model.originMarker);
     if (model.siteMarker) disposeObject(model.siteMarker);
     this.models.delete(modelId);
     this.markSectionCapsDirty();
+    this.publishAnnotationCounts();
+  }
+
+  /**
+   * How many annotation and grid segments, labels and tags the scene holds, on the same
+   * marker as `data-rendered-models`, so a test can tell "drawn" from "read".
+   */
+  private publishAnnotationCounts() {
+    const marker = document.querySelector<HTMLElement>("[data-rendered-models]");
+    if (!marker) return;
+    let lines = 0;
+    let labels = 0;
+    let gridLines = 0;
+    let gridTags = 0;
+    for (const model of this.models.values()) {
+      lines += model.annotations?.lineCount ?? 0;
+      labels += model.annotations?.labelCount ?? 0;
+      gridLines += model.grids?.lineCount ?? 0;
+      gridTags += model.grids?.tagCount ?? 0;
+    }
+    marker.dataset.annotationLines = String(lines);
+    marker.dataset.annotationLabels = String(labels);
+    marker.dataset.gridLines = String(gridLines);
+    marker.dataset.gridTags = String(gridTags);
   }
 
   /** Position a model in the federated frame. */
@@ -2219,6 +2280,16 @@ export class ViewerRenderer {
     return this.renderer.toneMappingExposure;
   }
 
+  /** Width of annotation and grid lines, in CSS pixels. */
+  setAnnotationLineWidth(width: number) {
+    if (!(width > 0)) return;
+    this.annotationLineWidth = width;
+    for (const model of this.models.values()) {
+      model.annotations?.setLineWidth(width);
+      model.grids?.setLineWidth(width);
+    }
+  }
+
   /** Width (CSS pixels, 0 = off) and colour of the edges drawn by the model material. */
   setEdgeStyle(style: { width?: number; colour?: string }) {
     if (style.width !== undefined) this.edgeUniforms.uEdgeWidth.value = style.width;
@@ -2542,6 +2613,31 @@ export class ViewerRenderer {
         untexture(model.batches[span.batch], span);
       }
     }
+    this.repaintAnnotations();
+  }
+
+  /** The same colours on annotations and grids: a lens, then highlights, then the selection, each over the last. */
+  private repaintAnnotations() {
+    const byModel = new Map<string, Map<number, THREE.Color>>();
+    const paint = (modelId: string, expressId: number, colour: THREE.Color) => {
+      const model = this.models.get(modelId);
+      if (!model?.annotations && !model?.grids) return;
+      let colours = byModel.get(modelId);
+      if (!colours) byModel.set(modelId, (colours = new Map()));
+      colours.set(expressId, colour);
+    };
+    const split = (key: string): [string, number] => {
+      const at = key.lastIndexOf("#");
+      return [key.slice(0, at), Number(key.slice(at + 1))];
+    };
+    if (this.lensColours) for (const [key, css] of this.lensColours) paint(...split(key), new THREE.Color(css));
+    for (const entry of this.highlights) paint(entry.modelId, entry.expressId, new THREE.Color(entry.colour));
+    for (const ref of this.selectionRefs) paint(ref.modelId, ref.expressId, SELECTION_COLOUR);
+    for (const [modelId, model] of this.models) {
+      const colours = byModel.get(modelId) ?? new Map<number, THREE.Color>();
+      model.annotations?.paint(colours);
+      model.grids?.paint(colours);
+    }
   }
 
   /**
@@ -2596,6 +2692,8 @@ export class ViewerRenderer {
       }
     }
 
+    model.annotations?.setVisibility(isVisible);
+    model.grids?.setVisibility(isVisible);
     this.markSectionCapsDirty();
 
     const marker = document.querySelector<HTMLElement>("[data-rendered-models]");
@@ -3158,11 +3256,41 @@ export class ViewerRenderer {
   /** Pick at canvas-relative pixel coordinates. */
   pick(offsetX: number, offsetY: number): PickResult {
     const result = this.raycast(offsetX, offsetY);
+    const annotation = this.pickAnnotation(offsetX, offsetY);
+    if (annotation && (!result || annotation.distance <= result.hit.distance)) {
+      return { modelId: annotation.modelId, expressId: annotation.expressId };
+    }
     if (!result || result.kind !== "model") return null;
     return {
       modelId: result.model.modelId,
       expressId: result.batch.entityIds[result.hit.face!.a],
     };
+  }
+
+  /**
+   * The annotation or grid line, label or tag under the cursor, within a few
+   * pixels of a line: a one-pixel line is otherwise all but impossible to click.
+   */
+  private pickAnnotation(offsetX: number, offsetY: number): { modelId: string; expressId: number; distance: number } | null {
+    let best: { modelId: string; expressId: number; distance: number } | null = null;
+    let aimed = false;
+    for (const model of this.models.values()) {
+      if (!model.group.visible || (!model.annotations && !model.grids)) continue;
+      if (!aimed) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.raycaster.setFromCamera(new THREE.Vector2((offsetX / rect.width) * 2 - 1, -(offsetY / rect.height) * 2 + 1), this.camera);
+        aimed = true;
+      }
+      // Lines are tested in the model's own units, which its scale changes.
+      // A thick line is clickable anywhere on it.
+      const pickPx = Math.max(ANNOTATION_PICK_PX, this.annotationLineWidth / 2 + 2);
+      const threshold = (this.worldPerPixelAt(this.controls.target) * pickPx) / (model.group.scale.x || 1);
+      for (const layer of [model.annotations, model.grids]) {
+        const hit = layer?.raycast(this.raycaster, threshold, (point) => this.isClipped(point));
+        if (hit && (!best || hit.distance < best.distance)) best = { modelId: model.modelId, ...hit };
+      }
+    }
+    return best;
   }
 
   /** Inspect the nearest visible IFC element or context feature. */
@@ -3171,6 +3299,10 @@ export class ViewerRenderer {
     | { kind: "context"; featureIndex: number | null }
     | null {
     const result = this.raycast(offsetX, offsetY, true);
+    const annotation = this.pickAnnotation(offsetX, offsetY);
+    if (annotation && (!result || annotation.distance <= result.hit.distance)) {
+      return { kind: "model", modelId: annotation.modelId, expressId: annotation.expressId };
+    }
     if (!result) return null;
     if (result.kind === "context") {
       // Filtering compacts draw indices, but each triangle keeps its original
@@ -4475,6 +4607,11 @@ export class ViewerRenderer {
     // back has to restore the theme's colour rather than a default.
     this.backgroundColour = colour;
     if (!this.globe) this.scene.background = new THREE.Color(colour);
+    const dark = isDark(colour);
+    for (const model of this.models.values()) {
+      model.annotations?.setDark(dark);
+      model.grids?.setDark(dark);
+    }
   }
 
   /**

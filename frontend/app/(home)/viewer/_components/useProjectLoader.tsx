@@ -37,6 +37,7 @@ import {
 } from "@/lib/project/session";
 import { useBcfStore } from "@/lib/bcf/store";
 import { usePointCloudStore } from "@/lib/viewer/pointcloud-store";
+import { drawableImagery, osmTileUrl, tileTemplateOrigin } from "@/lib/viewer/globe-layers";
 import { useViewerStore } from "@/lib/viewer/store";
 
 export const PROJECT_TOAST_ID = "project-progress";
@@ -59,16 +60,21 @@ const GLOBE_LAYER_KEYS = {
 
 /**
  * Who receives the tile requests for a layer, for the dialog to name. The map
- * over the terrain is Google's, through Cesium ion, under every layer but
- * Google Photorealistic (which is Google's already).
+ * over the terrain is OpenStreetMap's, from this deployment's tile service, or
+ * Google's, through Cesium ion, under every layer but Google Photorealistic
+ * (which is Google's already).
  */
 function providerKey(globe: NonNullable<PendingLoad["globe"]>): {
-  key: "terrain" | "terrainGoogle" | "ion" | "ionGoogle" | "google" | "url" | "urlGoogle";
+  key: "terrain" | "terrainGoogle" | "terrainOsm" | "ion" | "ionGoogle" | "ionOsm" | "google" | "url" | "urlGoogle" | "urlOsm";
   host?: string;
+  mapHost?: string;
 } {
-  const map = (globe.imagery ?? "roadmap") !== "none";
+  // As the store will draw it: an OSM map this deployment cannot draw is Google's road map.
+  const imagery = drawableImagery(globe.imagery ?? "roadmap");
+  const map = imagery === "none" ? "" : imagery === "osm" ? "Osm" : "Google";
+  const mapHost = imagery === "osm" ? tileTemplateOrigin(osmTileUrl()).replace(/^https?:\/\//, "") : undefined;
   if (globe.layer === "google-photorealistic") return { key: "google" };
-  if (globe.layer === "terrain") return { key: map ? "terrainGoogle" : "terrain" };
+  if (globe.layer === "terrain") return { key: `terrain${map}`, mapHost };
   if (globe.layer === "tileset-url") {
     let host = globe.url;
     try {
@@ -76,9 +82,9 @@ function providerKey(globe: NonNullable<PendingLoad["globe"]>): {
     } catch {
       // Not a URL: name it as written.
     }
-    return { key: map ? "urlGoogle" : "url", host };
+    return { key: `url${map}`, host, mapHost };
   }
-  return { key: map ? "ionGoogle" : "ion" };
+  return { key: `ion${map}`, mapHost };
 }
 
 export function useProjectLoader() {
@@ -191,7 +197,7 @@ export function useProjectLoader() {
                   layer: tGlobe(`layers.${GLOBE_LAYER_KEYS[pending.globe.layer]}`),
                   provider: (() => {
                     const provider = providerKey(pending.globe);
-                    return t(`confirm.providers.${provider.key}`, { host: provider.host ?? "" });
+                    return t(`confirm.providers.${provider.key}`, { host: provider.host ?? "", mapHost: provider.mapHost ?? "" });
                   })(),
                 })}
               </Label>

@@ -46,6 +46,11 @@ ARG NEXT_PUBLIC_MAP_STYLE_URL=
 # Google Maps 2D map ion carries — and ion's origins to the CSP.
 ARG NEXT_PUBLIC_CESIUM_ION_TOKEN=
 ARG NEXT_PUBLIC_CESIUM_ION_ASSET_ID=
+# Optional. An OpenStreetMap raster tile service for the map under the globe —
+# the default map when set — and its origin in the CSP (ADR 003). Never
+# tile.openstreetmap.org. Plus the service's own credit, if its terms want one.
+ARG NEXT_PUBLIC_OSM_TILE_URL=
+ARG NEXT_PUBLIC_OSM_TILE_ATTRIBUTION=
 # The default is the local companion (ADR 007). `webeid` cannot sign a Cartão de
 # Cidadão — no build of the extension supports it — so defaulting to it shipped
 # a signing page that could never work.
@@ -63,6 +68,8 @@ ENV NEXT_PUBLIC_TILE_ORIGIN=$NEXT_PUBLIC_TILE_ORIGIN \
     NEXT_PUBLIC_MAP_STYLE_URL=$NEXT_PUBLIC_MAP_STYLE_URL \
     NEXT_PUBLIC_CESIUM_ION_TOKEN=$NEXT_PUBLIC_CESIUM_ION_TOKEN \
     NEXT_PUBLIC_CESIUM_ION_ASSET_ID=$NEXT_PUBLIC_CESIUM_ION_ASSET_ID \
+    NEXT_PUBLIC_OSM_TILE_URL=$NEXT_PUBLIC_OSM_TILE_URL \
+    NEXT_PUBLIC_OSM_TILE_ATTRIBUTION=$NEXT_PUBLIC_OSM_TILE_ATTRIBUTION \
     NEXT_PUBLIC_SIGNING_PROVIDER=$NEXT_PUBLIC_SIGNING_PROVIDER
 
 RUN npm run build

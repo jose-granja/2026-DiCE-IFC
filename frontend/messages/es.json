@@ -32,8 +32,8 @@
       {
         "what": "Teselas de mapa, terreno y edificios 3D",
         "when": "Solo cuando activas el contexto 3D del mundo en la pestaña GIS (un proyecto restaurado pregunta antes), y solo si esta instancia tiene un token de Cesium ion",
-        "where": "Cesium ion (api.cesium.com, assets.ion.cesium.com), que también sirve el mapa 2D de Google Maps (callejero o satélite); Google (tile.googleapis.com) solo cuando eliges Google Photorealistic 3D",
-        "why": "Para mostrar el modelo en su emplazamiento real: terreno, edificios de OSM y un mapa callejero o imágenes de satélite debajo. Las solicitudes de teselas revelan aproximadamente hacia dónde estás mirando —es decir, dónde está el edificio— y quedan asociadas al token de ion de esta instancia. El mapa de Google se solicita a través de ion, así que no se contacta directamente con Google para obtenerlo; elegir “Sin mapa” deja solo el terreno. Los créditos de ion y de Google, con el logotipo de Google, permanecen en pantalla mientras se muestran sus datos. No se envía ninguna geometría, propiedad ni archivo del modelo."
+        "where": "Cesium ion (api.cesium.com, assets.ion.cesium.com), que también sirve el mapa 2D de Google Maps (callejero o satélite); Google (tile.googleapis.com) solo cuando eliges Google Photorealistic 3D; el mapa de OpenStreetMap, el predeterminado, del servicio de teselas que configura esta instancia (indicado en el crédito del mapa)",
+        "why": "Para mostrar el modelo en su emplazamiento real: terreno, edificios de OSM y un mapa callejero o imágenes de satélite debajo. Las solicitudes de teselas revelan aproximadamente hacia dónde estás mirando —es decir, dónde está el edificio— y quedan asociadas al token de ion de esta instancia. El mapa de Google se solicita a través de ion, así que no se contacta directamente con Google para obtenerlo; elegir “Sin mapa” deja solo el terreno. Los créditos de ion y de Google, con el logotipo de Google, permanecen en pantalla mientras se muestran sus datos. El mapa de OpenStreetMap se solicita directamente a ese servicio de teselas, que por tanto también sabe hacia dónde estás mirando aproximadamente. No se envía ninguna geometría, propiedad ni archivo del modelo."
       },
       {
         "what": "Una solicitud de la lista de la biblioteca de texturas y, después, de las texturas elegidas para los materiales del modelo, por sus identificadores. Indican qué texturas se pidieron, nunca el nombre de un material, un color ni ningún otro dato del modelo",
@@ -689,6 +689,9 @@
       "edgesHeading": "Aristas",
       "edgesToggle": "Mostrar aristas",
       "edgeWidthLabel": "Grosor de las aristas",
+      "annotationLinesHeading": "Anotaciones y rejillas",
+      "annotationLineWidthLabel": "Grosor de las líneas",
+      "annotationLinesHint": "Cotas, líneas de referencia y ejes de la rejilla",
       "propertiesHeading": "Propiedades",
       "decimalPlacesLabel": "Decimales",
       "decimalPlacesHint": "Redondea los valores de propiedades y cantidades con unidades, y los resultados de QTO, a este número de decimales.",
@@ -1170,7 +1173,26 @@
         "points": "Puntos"
       },
       "readingGeoreferencing": "Leyendo la georreferenciación del modelo…",
+      "missing": {
+        "title": "Falta información de georreferenciación",
+        "both": "Este archivo no tiene IfcProjectedCRS ni IfcMapConversion, así que la posición del modelo en el mapa es desconocida. Defínelos en Ubicar y exporta un IFC corregido.",
+        "projectedCrs": "Este archivo no tiene IfcProjectedCRS, así que sus coordenadas de mapa no tienen un sistema de referencia declarado. Defínelo en Ubicar y exporta un IFC corregido.",
+        "mapConversion": "Este archivo no tiene IfcMapConversion, así que la posición del modelo en su CRS proyectado es desconocida. Defínela en Ubicar y exporta un IFC corregido."
+      },
       "reportPanel": {
+        "mapUnit": {
+          "other": "MapUnit es {unit}, pero esta aplicación lee el este, el norte y la altura en metros. El modelo puede aparecer en un lugar equivocado.",
+          "projectUnit": "MapUnit no está definido, así que IFC usa la unidad de longitud del proyecto, que no es el metro. Esta aplicación lee el este, el norte y la altura en metros, así que el modelo puede aparecer en un lugar equivocado.",
+          "unreadable": "No se pudo leer MapUnit. Esta aplicación lee el este, el norte y la altura en metros, así que el modelo puede aparecer en un lugar equivocado.",
+          "remedy": "Comprueba los valores en Ubicar: conviértelos si no están en metros y exporta un IFC corregido, que indica el metro como MapUnit."
+        },
+        "attributes": {
+          "rotation": "Rotación de la cuadrícula",
+          "notSet": "No definido",
+          "notRecognised": "No reconocida",
+          "default": "{value} (no definido)",
+          "rotationHint": "La rotación de la cuadrícula es el ángulo del eje este del mapa al eje X del modelo, en sentido antihorario."
+        },
         "verticalDatum": "Datum vertical",
         "verticalDatumNotSet": "No definido: las alturas ortogonales no tienen referencia declarada.",
         "siteDisagreement": "IfcSite e IfcMapConversion no coinciden",
@@ -1371,13 +1393,14 @@
       "imagery": {
         "label": "Mapa",
         "options": {
+          "osm": "OpenStreetMap",
           "roadmap": "Mapa de carreteras de Google",
           "satellite": "Satélite de Google",
           "satellite-labels": "Satélite de Google con etiquetas",
           "none": "Sin mapa (solo terreno)"
         },
         "notUnderPhotorealistic": "Google Photorealistic 3D ya cubre el propio terreno, así que no se dibuja ningún mapa debajo.",
-        "failed": "No se pudo cargar el mapa de Google: {message}"
+        "failed": "No se pudo cargar el mapa: {message}"
       }
     },
     "gisAreas": {
@@ -1701,11 +1724,14 @@
         "providers": {
           "terrain": "Cesium ion",
           "terrainGoogle": "Cesium ion, con el mapa de Google a través de Cesium ion",
+          "terrainOsm": "Cesium ion, con el mapa de OpenStreetMap de {mapHost}",
           "ion": "Cesium ion",
           "ionGoogle": "Cesium ion, con el mapa de Google a través de Cesium ion",
+          "ionOsm": "Cesium ion, con el mapa de OpenStreetMap de {mapHost}",
           "google": "Google, a través de Cesium ion",
           "url": "{host}",
-          "urlGoogle": "{host}, y Cesium ion para el mapa de Google"
+          "urlGoogle": "{host}, y Cesium ion para el mapa de Google",
+          "urlOsm": "{host}, y {mapHost} para el mapa de OpenStreetMap"
         }
       },
       "errors": {
@@ -3034,7 +3060,7 @@
       "rows": {
         "osm": {
           "name": "OpenStreetMap",
-          "text": "© Colaboradores de OpenStreetMap. Los datos del mapa están disponibles bajo la Open Database Licence (ODbL). Se muestra con los edificios OSM y en las imágenes y mapas base basados en OpenStreetMap."
+          "text": "© Colaboradores de OpenStreetMap. Los datos del mapa están disponibles bajo la Open Database Licence (ODbL). Se muestra con los edificios OSM y en el mapa de OpenStreetMap bajo el terreno, el mapa predeterminado cuando esta instancia configura un servicio de teselas OSM."
         },
         "openfreemap": {
           "name": "OpenFreeMap",

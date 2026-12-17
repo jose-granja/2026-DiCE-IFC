@@ -439,6 +439,46 @@ conformance suite):
   `origin + positions`. Ignoring `origin` stacks every element at 0,0,0 — and
   each mesh still looks individually correct, so it is easy to miss.
 
+**`IfcAnnotation` curves and text are drawn as on ifclite.com**
+(`lib/ifc/annotations.ts`, `lib/viewer/annotation-layer.ts`). The body pass
+meshes an annotation's fill areas only; its lines, arcs and labels come from
+the engine's symbolic pass, as 2D plan primitives at a height (`render = (x,
+worldY, y)`). Hand that pass the **mesh pass's own RTC frame**
+(`wasmRtcFrame`), or it detects its own and the annotations land away from the
+model. Only `IfcAnnotation` owners are kept — the same pass returns every
+beam's `Axis` and door's `Plan` curves. Labels face the camera, sized in
+metres. The layer lives in the model's group and follows hiding, isolation,
+the Annotations switch (owners are registered as `IfcAnnotation`), selection,
+section planes and the backdrop; a click within 5 px of a line selects it.
+`data-annotation-lines` / `data-annotation-labels` say what is drawn.
+`fixtures/ifc/annotations-ifc4.ifc` is the test file.
+
+**`IfcGrid`s are read by us, not by the engine** (`lib/ifc/grids.ts`,
+`lib/viewer/grid-layer.ts`). The symbolic pass returns a grid axis only when
+it is an `IfcPolyline`; Revit writes `IfcIndexedPolyCurve`, which it skips
+without a word, so not one real grid tried showed. `readGrids` in the adapter
+walks each grid's `IfcLocalPlacement` chain and reads polyline, indexed (line
+and arc segments) and trimmed-line axes, in metres, then `(x, z, −y)` less the
+RTC offset and the render shift — on the polyline grids of
+`fixtures/ifc/grids-ifc4.ifc` it lands exactly where the engine puts them.
+Other curves (a radial grid's circles) are left out. Typed STEP values come
+from the parser as `[type, value]` pairs (`["IFCPARAMETERVALUE", -2]`), not
+as numbers. Axes are dashed lines owned by the `IfcGrid` (registered as
+`IfcGrid` for the Grids switch); each end has a bubble with the axis tag,
+26 px on screen whatever the zoom and placed one radius past the end every
+frame (`onBeforeRender`). A grid written once per storey keeps its lines on
+every storey and its bubbles on the lowest only. Hiding, isolation, selection,
+section planes and the backdrop act as on annotations; `data-grid-lines` /
+`data-grid-tags` say what is drawn.
+
+**Annotation and grid lines have a width** (Display → Annotations and grids,
+1–6 px, `annotationLineWidth`, saved in projects; one pixel when absent).
+WebGL draws a plain line one pixel wide whatever `linewidth` says, so
+`owned-lines.ts` draws them as three's `LineSegments2` and picks on a hidden
+one-pixel copy, which also keeps the few-pixel click margin. Each hide or
+repaint builds a new `LineSegmentsGeometry` and disposes the old one:
+replacing its attributes in place leaks the GPU buffers.
+
 Never transfer engine-owned buffers across the worker boundary: they are views
 into the WASM heap, and detaching them kills the worker mid-call, which presents
 as a promise that never settles. `lib/workers/ifc.worker.ts` copies first.
@@ -831,6 +871,19 @@ a separate 2D map. `/georef` redirects to `/viewer?panel=georef`.
   contents mounted. Do not reseed the draft, cancel a download or dispose context
   when switching tabs. Project restores place context through GIS.
 
+- **The engine makes up a georeference from `IfcSite`.** With neither an
+  `IfcMapConversion` nor an `IfcProjectedCRS`, `@ifc-lite/parser` returns both
+  (longitude as eastings, latitude as northings, EPSG:4326) with
+  `source: "siteLocation"`. The adapter drops them: passed on, a Revit file with
+  only a site latitude graded LoGeoRef 50. `missingGeoreferencing` names what
+  the file lacks and `MissingGeorefWarning` says it above Report, Place and
+  Points. `original` in the georef store is what the *file* says, with a null
+  CRS or conversion when it has none; `draftFromFile` fills in the defaults.
+- **Map coordinates are read as metres whatever `MapUnit` says**, and the report
+  warns when it is anything else (`mapUnitProblem`; with no `MapUnit`, IFC takes
+  the project's unit). Do not convert them silently: files state the project's
+  millimetres over coordinates that are in metres.
+
 - **The basemap is off by default.** It is the only part of this application
   that talks to a third party, and a tile request says roughly where the
   building is (ADR 003). The panel says so on screen.
@@ -1008,12 +1061,19 @@ a separate 2D map. `/georef` redirects to `/viewer?panel=georef`.
 - **Import `3d-tiles-renderer` dynamically**, inside `createIonTiles`. It is a
   large dependency for a feature that is off unless a token is set, and a
   static import puts it in the viewer bundle for everyone.
-- **The map under the terrain is Google Maps 2D, through Cesium ion**
+- **The map under the terrain is OpenStreetMap when the deployment sets
+  `NEXT_PUBLIC_OSM_TILE_URL`** (a raster tile template from a provider built
+  for applications, never `tile.openstreetmap.org`; ADR 003, amended
+  2026-12-16): first in the menu and the default, its origin added to the CSP
+  by `proxy.ts` from the same variable, credited "© OpenStreetMap
+  contributors" (plus `NEXT_PUBLIC_OSM_TILE_ATTRIBUTION`). A project's `"osm"`
+  opened where it is unset falls back to the road map. **Otherwise, and as
+  the alternative, it is Google Maps 2D, through Cesium ion**
   (`GOOGLE_2D_ASSETS` in `lib/viewer/globe-layers.ts`, `Globe#setImagery`;
   ADR 003, amended 2026-11-04). ion proxies the tiles through
   `assets.ion.cesium.com/proxy/<asset>`, so the ion origins already in the CSP
   cover it and no Google origin is added; MapTiler, its key and its CSP origin
-  are gone. The choice (road map, satellite, satellite with labels, none) is
+  are gone. The choice (OSM, road map, satellite, satellite with labels, none) is
   separate from the 3D layer, saved in projects (`viewer.globe.imagery`, absent
   = road map), and the map is hidden under Google Photorealistic, which covers
   the ground itself. Google's terms want its logo and data credit beside the

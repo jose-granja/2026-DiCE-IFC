@@ -159,6 +159,7 @@ Deployment settings are environment variables — see
 |---|---|
 | `NEXT_PUBLIC_MAP_STYLE_URL`, `NEXT_PUBLIC_TILE_ORIGIN` | The basemap style and the origin the CSP allows for it |
 | `NEXT_PUBLIC_CESIUM_ION_TOKEN`, `NEXT_PUBLIC_CESIUM_ION_ASSET_ID` | Optional Cesium ion: terrain, 3D tiles, and the Google Maps 2D road map or satellite under the model |
+| `NEXT_PUBLIC_OSM_TILE_URL`, `NEXT_PUBLIC_OSM_TILE_ATTRIBUTION` | Optional OpenStreetMap raster tile service (URL template) for the map under the model — the default map when set, with Google's as the alternative — and its credit; its origin is added to the CSP |
 | `NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_OPERATOR_CONTACT` | Who runs the deployment, shown on About and Privacy |
 | `NEXT_PUBLIC_SOURCE_URL` | The source link on About; defaults to this repository |
 | `TSA_URL`, `TSA_USERNAME`, `TSA_PASSWORD`, `TSA_NAME` | The time-stamping authority (server-side only) |

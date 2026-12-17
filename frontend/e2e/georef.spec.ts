@@ -271,3 +271,47 @@ test("renders the module with no console errors", async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test("warns when the file has no IfcProjectedCRS or IfcMapConversion", async ({ page }) => {
+  // The same wall with both entities taken out: only IfcSite says where it is,
+  // which the engine would otherwise pass off as a full georeference.
+  const wall = fs.readFileSync(IFC4, "utf8");
+  const without = (...types: string[]) => ({
+    name: "wall.ifc",
+    mimeType: "application/x-step",
+    buffer: Buffer.from(
+      wall.split("\n").filter((line) => !types.some((type) => line.includes(`= ${type}(`))).join("\n"),
+    ),
+  });
+
+  await page.goto("/viewer");
+  await page.setInputFiles('input[type="file"]', [without("IFCPROJECTEDCRS", "IFCMAPCONVERSION")]);
+  await expect(page.locator('[data-geometry-ready="true"]')).toBeAttached({ timeout: 60_000 });
+  await page.getByRole("tab", { name: "Geo", exact: true }).click();
+
+  const warning = page.locator("[data-missing-georef]");
+  await expect(warning).toContainText("Georeferencing information is missing");
+  await expect(warning).toContainText("no IfcProjectedCRS and no IfcMapConversion");
+  await expect(page.getByText("LoGeoRef 40").first()).toBeVisible();
+  await expect(page.getByText(/Fully georeferenced/i)).toHaveCount(0);
+
+  // Place starts from the app's defaults: the warning stays, the file's site is
+  // kept, and no position is claimed for the model.
+  await openSection(page, "Place");
+  await expect(warning).toBeVisible();
+  await expect(page.getByLabel("Latitude")).toHaveValue(/^41\.551/);
+  await expect(page.getByRole("row").filter({ hasText: "IfcSite.RefLatitude" })).not.toContainText("—");
+  await expect(page.getByRole("row").filter({ hasText: "IfcProjectedCRS.Name" })).toContainText("—");
+  await expect(page.getByText("Model origin lands at")).toHaveCount(0);
+
+  // Reverting goes back to those defaults, not to an empty editor.
+  await page.getByLabel("Eastings").fill("-39000");
+  await page.getByRole("button", { name: /Revert to the file/i }).click();
+  await expect(page.getByLabel("Eastings")).toHaveValue("0");
+});
+
+test("does not warn when the file has both", async ({ page }) => {
+  await loadAndOpenGeoref(page);
+  await expect(page.getByText("LoGeoRef 50").first()).toBeVisible();
+  await expect(page.locator("[data-missing-georef]")).toHaveCount(0);
+});
