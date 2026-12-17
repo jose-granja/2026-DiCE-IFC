@@ -1543,7 +1543,7 @@
           "invalidFeatureFile": "This file is not a valid saved WFS layer.",
           "invalidCertificate": "The service’s HTTPS certificate could not be verified. Use an endpoint with a valid certificate."
         },
-        "example": "Example (WFS and WMS, Vila Nova de Gaia):"
+        "example": "Example (WFS, land use in Vila Nova de Gaia):"
       }
     },
     "idsPanel": {

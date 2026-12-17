@@ -5,12 +5,15 @@ import { transformClipBox, type ClipBox } from "./vector-context";
 export type OgcKind = "WFS" | "WMS";
 
 /**
- * Offered under the service URL as an example: Vila Nova de Gaia's open data
- * GeoServer, whose one OWS endpoint answers both WFS and WMS, and which covers
- * the example model's site (`lib/viewer/example-model.ts`). Choosing it only
- * fills the field; nothing is asked of it until "Read layers".
+ * Offered under the service URL as an example: DGT's WFS of Vila Nova de
+ * Gaia's land-use map (Carta do Regime de Uso do Solo, municipality 1317), in
+ * PT-TM06 like the example model, whose site it covers
+ * (`lib/viewer/example-model.ts`). Written as a GetCapabilities link, as
+ * the SNIT catalogue gives it; `requestUrl` replaces `service` and `request`
+ * with its own. Choosing it only fills the field; nothing is asked of it
+ * until "Read layers".
  */
-export const OGC_EXAMPLE_URL = "https://opendata.gaiurb.pt/geoserver/ows";
+export const OGC_EXAMPLE_URL = "https://servicos.dgterritorio.pt/SDISNITWFSCRUS_1317_1/WFService.aspx?service=WFS&request=getcapabilities";
 export type OgcLayer = { name: string; title: string; crs: string[]; attribution: string; attributionUrl?: string; style?: string; legendUrl?: string };
 export type OgcService = { kind: OgcKind; version: string; title: string; url: string; formats: string[]; layers: OgcLayer[] };
 export class OgcError extends Error {

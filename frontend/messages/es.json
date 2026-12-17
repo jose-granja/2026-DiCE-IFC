@@ -1543,7 +1543,7 @@
           "invalidFeatureFile": "Este archivo no es una capa WFS guardada válida.",
           "invalidCertificate": "No se pudo verificar el certificado HTTPS del servicio. Usa un punto de acceso con un certificado válido."
         },
-        "example": "Ejemplo (WFS y WMS, Vila Nova de Gaia):"
+        "example": "Ejemplo (WFS, usos del suelo en Vila Nova de Gaia):"
       }
     },
     "idsPanel": {
