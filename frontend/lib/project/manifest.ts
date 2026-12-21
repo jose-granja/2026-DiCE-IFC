@@ -178,7 +178,7 @@ export const projectManifestSchema = z.object({
           overrides: z.record(text, z.string().regex(/^#[\da-f]{6}$/i)).default({}),
           hiddenValues: textList.optional(),
         }).nullable().default(null),
-      }).default({ edgesOn: true, edgeWidth: 1, colouring: null }),
+      }).prefault({ edgesOn: true, edgeWidth: 1, colouring: null }),
     })
     .nullable()
     .default(null),
@@ -192,7 +192,7 @@ export const projectManifestSchema = z.object({
       /** The IDS editor's working document. */
       editor: z.object({ path }).nullable().default(null),
     })
-    .default({ validation: null, editor: null }),
+    .prefault({ validation: null, editor: null }),
   bcf: z
     .object({
       path,
@@ -275,7 +275,7 @@ export const projectManifestSchema = z.object({
         .nullable()
         .default(null),
     })
-    .default({ camera: null, worldOrigin: null }),
+    .prefault({ camera: null, worldOrigin: null }),
 
   filters: z
     .object({
@@ -289,7 +289,7 @@ export const projectManifestSchema = z.object({
           materials: facetDimension,
           groups: facetDimension,
         })
-        .default({}),
+        .prefault({}),
       hidden: z.array(elementRef).max(10_000_000).default([]),
       /** Made see-through from the viewport's menu. Absent before it existed: none. */
       translucent: z.array(elementRef).max(10_000_000).default([]),
@@ -297,7 +297,7 @@ export const projectManifestSchema = z.object({
       isolationFilterMode: z.enum(["replace", "intersect"]).nullable().default(null),
       selection: z.array(elementRef).max(10_000_000).default([]),
     })
-    .default({}),
+    .prefault({}),
 
   /**
    * The user's lenses (`lib/lens/`) as a lens list in the folder — the same
@@ -311,9 +311,9 @@ export const projectManifestSchema = z.object({
       activeId: z.string().max(200).nullable().default(null),
       saved: lensListSchema.optional(),
     })
-    .default({ path: null, activeId: null }),
+    .prefault({ path: null, activeId: null }),
   sectionPlanes: z.array(sectionPlane).max(100).default([]),
-  measurements: measurements.default({ distances: [], angles: [], areas: [], volumes: [] }),
+  measurements: measurements.prefault({ distances: [], angles: [], areas: [], volumes: [] }),
 });
 
 export type ProjectManifest = z.infer<typeof projectManifestSchema>;

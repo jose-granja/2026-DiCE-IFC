@@ -35,33 +35,29 @@ function makeQueryClient() {
  * `maxLength`, `min`, `max` and enum options straight from the schema instead
  * of repeating them as props.
  */
-const FormSchemaContext = createContext<z.ZodObject<z.ZodRawShape> | null>(null);
+const FormSchemaContext = createContext<z.ZodObject | null>(null);
 
 export function FormSchemaProvider({
   schema,
   children,
 }: {
-  schema:
-    | z.ZodObject<z.ZodRawShape>
-    | z.ZodEffects<z.ZodObject<z.ZodRawShape>>;
+  // Zod 4 keeps `.refine()` / `.superRefine()` on the object itself (no
+  // ZodEffects wrapper), so a refined object is still a ZodObject.
+  schema: z.ZodObject;
   children: React.ReactNode;
 }) {
-  // Unwrap ZodEffects (`.refine()` / `.superRefine()`) to reach the object.
-  const baseSchema =
-    "sourceType" in schema
-      ? (schema.sourceType() as z.ZodObject<z.ZodRawShape>)
-      : schema;
-
   return (
-    <FormSchemaContext.Provider value={baseSchema}>
+    <FormSchemaContext.Provider value={schema}>
       {children}
     </FormSchemaContext.Provider>
   );
 }
 
-export function useFormSchema(fieldName: string) {
+export function useFormSchema(fieldName: string): z.ZodType | undefined {
   const schema = useContext(FormSchemaContext);
-  return schema?.shape[fieldName];
+  // Every form schema is built with the classic `z` API, so its fields are
+  // classic schemas (with `.isOptional()` and friends), not bare core ones.
+  return schema?.shape[fieldName] as z.ZodType | undefined;
 }
 
 // ---------------------------------------------------------------------------
