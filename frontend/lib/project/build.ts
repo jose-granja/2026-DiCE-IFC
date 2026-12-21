@@ -93,6 +93,7 @@ export type SessionSnapshot = {
   typeFilter: string[];
   facets: Record<string, string[]>;
   hidden: LiveRef[];
+  translucent: LiveRef[];
   isolated: LiveRef[] | null;
   isolationFilterMode: "replace" | "intersect" | null;
   selection: LiveRef[];
@@ -313,6 +314,7 @@ export function buildProject(session: SessionSnapshot, savedAt = new Date()): Bu
       classes: session.typeFilter,
       facets: session.facets,
       hidden: refs(session.hidden),
+      translucent: refs(session.translucent),
       isolated: session.isolated ? refs(session.isolated) : null,
       isolationFilterMode: session.isolationFilterMode,
       selection: refs(session.selection),

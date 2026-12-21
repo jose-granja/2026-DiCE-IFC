@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Eye, EyeOff, Filter, Layers, Shapes } from "lucide-react";
+import { Box, Eye, EyeOff, Filter, Layers, Shapes, SquareDashed } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -34,8 +34,13 @@ export type ViewerContextMenuState = {
  *
  * It acts on what was clicked: the click has already made that element the
  * selection (or kept the selection it was part of), so "Hide selected" means
- * exactly what the user sees highlighted. The background only offers Show all,
- * even when a selection from an earlier click is still active.
+ * exactly what the user sees highlighted. The background only restores (Show all,
+ * Make all solid), even when a selection from an earlier click is still active.
+ *
+ * See-through elements are not pickable, so a right-click on one reaches what
+ * is behind it. That is why "Make all solid" sits beside Show all in both
+ * menus while anything is see-through: the element's own "Make solid" can only
+ * be reached for a selection that still includes something solid to click.
  */
 export function ViewerContextMenu({
   state,
@@ -48,6 +53,12 @@ export function ViewerContextMenu({
   const models = useViewerStore((s) => s.models);
   const typeByRef = useViewerStore((s) => s.entityTypeByRef);
   const selectionCount = useViewerStore((s) => s.selection.length);
+  // Solid again only when every selected element is see-through already; a
+  // mixed selection is made see-through, as a click on it would expect.
+  const allTranslucent = useViewerStore((s) =>
+    s.selection.length > 0 && s.selection.every((ref) => s.translucent.has(refKey(ref))),
+  );
+  const anyTranslucent = useViewerStore((s) => s.translucent.size > 0);
 
   if (!state) return null;
 
@@ -69,6 +80,11 @@ export function ViewerContextMenu({
   const isolateSelected = () => {
     const { selection, isolate } = useViewerStore.getState();
     isolate(selection);
+  };
+
+  const toggleTranslucent = () => {
+    const { selection, setTranslucent } = useViewerStore.getState();
+    setTranslucent(selection, !allTranslucent);
   };
 
   const selectSameClass = () => {
@@ -105,11 +121,21 @@ export function ViewerContextMenu({
             <Filter />
             {t("isolateSelected")}
           </DropdownMenuItem>
+          <DropdownMenuItem disabled={selectionCount === 0} onSelect={toggleTranslucent}>
+            {allTranslucent ? <Box /> : <SquareDashed />}
+            {allTranslucent ? t("makeSolid") : t("makeTransparent")}
+          </DropdownMenuItem>
         </>}
         <DropdownMenuItem onSelect={() => useViewerStore.getState().resetVisibility()}>
           <Eye />
           {t("showAll")}
         </DropdownMenuItem>
+        {anyTranslucent && (
+          <DropdownMenuItem onSelect={() => useViewerStore.getState().clearTranslucent()}>
+            <Box />
+            {t("makeAllSolid")}
+          </DropdownMenuItem>
+        )}
         {target && <>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!type} onSelect={selectSameClass}>

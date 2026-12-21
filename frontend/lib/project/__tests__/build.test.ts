@@ -88,6 +88,10 @@ function session(over: Partial<SessionSnapshot> = {}): SessionSnapshot {
       // On the model that cannot be saved: dropped, since it cannot come back.
       { modelId: "m-c", expressId: 5 },
     ],
+    translucent: [
+      { modelId: "m-b", expressId: 73 },
+      { modelId: "m-c", expressId: 6 },
+    ],
     isolated: [{ modelId: "m-b", expressId: 73 }],
     isolationFilterMode: "replace",
     selection: [{ modelId: "m-b", expressId: 73 }],
@@ -196,6 +200,7 @@ describe("saving a session", () => {
     const { manifest } = buildProject(session());
     expect(manifest.models.map((model) => model.name)).toEqual(["Wall.ifc", "wall.ifc"]);
     expect(manifest.filters.hidden).toEqual([{ model: 0, expressId: 71 }]);
+    expect(manifest.filters.translucent).toEqual([{ model: 1, expressId: 73 }]);
     expect(manifest.filters.isolated).toEqual([{ model: 1, expressId: 73 }]);
     expect(manifest.measurements.areas.map((area) => area.id)).toEqual(["area-1", "area-2"]);
     expect(manifest.measurements.areas[1]).toMatchObject({ kind: "face", element: { model: 1, expressId: 73 } });

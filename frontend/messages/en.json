@@ -1055,6 +1055,9 @@
     "canvas": {
       "dropHint": "Drop IFC files or point clouds here, or use “Add models”.",
       "fitView": "Fit view",
+      "keyboardMove": "Move with W A S D, down and up with Q E; hold Shift to go faster.",
+      "zoomWindow": "Zoom window",
+      "zoomWindowHint": "Drag a rectangle to zoom to it · Esc to cancel",
       "rotationPoint": "Rotation point",
       "showOrigins": "Show model origins",
       "hideOrigins": "Hide model origins",
@@ -1683,6 +1686,9 @@
     },
     "contextMenu": {
       "isolateSelected": "Isolate selected",
+      "makeTransparent": "Make transparent",
+      "makeSolid": "Make solid",
+      "makeAllSolid": "Make all solid",
       "showAll": "Show all",
       "hideSelected": "Hide selected",
       "selectSameClass": "Select all {type}",

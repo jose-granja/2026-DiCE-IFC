@@ -90,6 +90,28 @@ export async function loadModelFile(
   file: File,
   fileHandle?: FileSystemFileHandle,
 ): Promise<LoadOutcome> {
+  opening += 1;
+  try {
+    return await openModelFile(file, fileHandle);
+  } finally {
+    opening -= 1;
+  }
+}
+
+/**
+ * Files still being read and parsed: not in the store yet, or only just. With
+ * several opened together, the first can be drawn while the last is still
+ * here, and the view should not settle on the first alone (`ViewerCanvas`).
+ */
+let opening = 0;
+export function modelFilesOpening(): number {
+  return opening;
+}
+
+async function openModelFile(
+  file: File,
+  fileHandle?: FileSystemFileHandle,
+): Promise<LoadOutcome> {
   const store = useViewerStore.getState();
   let modelId: string | null = null;
 

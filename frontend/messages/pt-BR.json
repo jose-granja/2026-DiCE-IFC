@@ -1055,6 +1055,9 @@
     "canvas": {
       "dropHint": "Solte aqui arquivos IFC ou nuvens de pontos, ou use “Adicionar modelos”.",
       "fitView": "Ajustar vista",
+      "keyboardMove": "Mova-se com W A S D, desça e suba com Q E; segure Shift para ir mais rápido.",
+      "zoomWindow": "Zoom por janela",
+      "zoomWindowHint": "Arraste um retângulo para ampliá-lo · Esc para cancelar",
       "rotationPoint": "Ponto de rotação",
       "showOrigins": "Mostrar origens dos modelos",
       "hideOrigins": "Ocultar origens dos modelos",
@@ -1683,6 +1686,9 @@
     },
     "contextMenu": {
       "isolateSelected": "Isolar selecionados",
+      "makeTransparent": "Tornar transparente",
+      "makeSolid": "Tornar sólido",
+      "makeAllSolid": "Tornar tudo sólido",
       "showAll": "Mostrar tudo",
       "hideSelected": "Ocultar selecionados",
       "selectSameClass": "Selecionar todos os {type}",

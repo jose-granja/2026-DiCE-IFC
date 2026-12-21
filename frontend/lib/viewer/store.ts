@@ -125,6 +125,13 @@ type ViewerState = {
   selection: EntityRef[];
   /** Entities explicitly hidden by the user. */
   hidden: Set<string>;
+  /**
+   * Entities the user made see-through (the viewport's context menu). Shown,
+   * drawn by the batch's ghost mesh like a lens's see-through elements, and
+   * not pickable, so a click reaches what is behind them. The user's own, like
+   * `hidden`: an isolation keeps it, Show all clears it.
+   */
+  translucent: Set<string>;
   /** When non-null, only these entities render. */
   isolated: Set<string> | null;
   /** Whether an isolation replaces the facet filter or is refined by it. */
@@ -258,6 +265,10 @@ type ViewerState = {
 
   hide: (refs: EntityRef[]) => void;
   show: (refs: EntityRef[]) => void;
+  /** Draw these see-through, or solid again with `false`. */
+  setTranslucent: (refs: EntityRef[], translucent: boolean) => void;
+  /** Make every see-through element solid again, leaving hiding and isolation alone. */
+  clearTranslucent: () => void;
   isolate: (
     refs: EntityRef[],
     filterMode?: "replace" | "intersect",
@@ -366,6 +377,7 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
   placements: {},
   selection: [],
   hidden: new Set(),
+  translucent: new Set(),
   isolated: null,
   isolationFilterMode: null,
   isolationGhosts: null,
@@ -422,6 +434,7 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
       // panel keeps showing entities that no longer exist.
       selection: state.selection.filter((r) => r.modelId !== id),
       hidden: new Set([...state.hidden].filter((k) => !k.startsWith(`${id}#`))),
+      translucent: new Set([...state.translucent].filter((k) => !k.startsWith(`${id}#`))),
       isolated: state.isolated
         ? new Set([...state.isolated].filter((k) => !k.startsWith(`${id}#`)))
         : null,
@@ -507,6 +520,17 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
       return { hidden };
     }),
 
+  setTranslucent: (refs, translucent) =>
+    set((state) => {
+      const next = new Set(state.translucent);
+      for (const ref of refs) {
+        if (translucent) next.add(refKey(ref));
+        else next.delete(refKey(ref));
+      }
+      return { translucent: next };
+    }),
+  clearTranslucent: () => set({ translucent: new Set() }),
+
   // Result-driven isolation defaults to "show exactly this" and clears a stale
   // facet filter. Spatial-tree isolation opts into `intersect`, treating the
   // chosen subtree as a scope that the filter panel can refine.
@@ -528,7 +552,7 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
   clearIsolation: () =>
     set({ isolated: null, isolationFilterMode: null }),
   resetVisibility: () =>
-    set({ hidden: new Set(), isolated: null, isolationFilterMode: null }),
+    set({ hidden: new Set(), translucent: new Set(), isolated: null, isolationFilterMode: null }),
 
   registerEntityTypes: (modelId, entities) =>
     set((state) => {
@@ -823,6 +847,7 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
       placements: {},
       selection: [],
       hidden: new Set(),
+      translucent: new Set(),
       isolated: null,
       isolationFilterMode: null,
       colouring: new Map(),

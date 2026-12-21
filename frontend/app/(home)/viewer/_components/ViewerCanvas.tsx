@@ -9,7 +9,7 @@ import { ViewerRenderer, detectWebGpu } from "@/lib/viewer/renderer";
 import { setActiveRenderer } from "@/lib/viewer/active-renderer";
 import { usePointClouds } from "./usePointClouds";
 import { usePointCloudStore } from "@/lib/viewer/pointcloud-store";
-import { getModelHandle, getModelImages } from "@/lib/viewer/loader";
+import { getModelHandle, getModelImages, modelFilesOpening } from "@/lib/viewer/loader";
 import { isolationGhostKeys, useViewerStore } from "@/lib/viewer/store";
 import { hasAnySnapTarget } from "@/lib/viewer/tools";
 import MeasurementLabels from "./MeasurementLabels";
@@ -22,11 +22,12 @@ import PathTraceView from "./PathTraceView";
 import { useSunPlaceSync } from "@/lib/viewer/use-sun-place";
 import OrbitPivotMarker from "./OrbitPivotMarker";
 import { Button } from "@/components/ui/button";
-import { Axis3D, Contrast, Maximize2, PenLine } from "lucide-react";
+import { Axis3D, Contrast, Maximize2, PenLine, SquareDashedMousePointer } from "lucide-react";
 import type { Annotation } from "@/lib/bcf/annotations";
 import { annotationOwners } from "@/lib/ifc/annotations";
 import { gridOwners } from "@/lib/ifc/grids";
 import SketchOverlay from "./SketchOverlay";
+import ZoomWindowOverlay from "./ZoomWindowOverlay";
 import { VisibilityActions } from "./ClassFilter";
 import { cn } from "@/lib/utils";
 import { setGlobeCanvas } from "@/lib/viewer/globe-canvas";
@@ -78,6 +79,8 @@ export function ViewerCanvas() {
   const tSketch = useTranslations("viewer.sketch");
   // Sketching on the live view: the shapes to start from, or null when off.
   const [sketch, setSketch] = useState<{ initial: Annotation[] } | null>(null);
+  // Zoom window: a drag on the view zooms to the rectangle it draws.
+  const [zoomWindow, setZoomWindow] = useState(false);
   const edgeShading = usePointCloudStore((s) => s.edgeShading);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const globeRef = useRef<HTMLDivElement>(null);
@@ -110,6 +113,7 @@ export function ViewerCanvas() {
   const placements = useViewerStore((s) => s.placements);
   const selection = useViewerStore((s) => s.selection);
   const hidden = useViewerStore((s) => s.hidden);
+  const userTranslucent = useViewerStore((s) => s.translucent);
   const isolated = useViewerStore((s) => s.isolated);
   const isolationGhosts = useViewerStore((s) => s.isolationGhosts);
   const entityTypeByRef = useViewerStore((s) => s.entityTypeByRef);
@@ -221,6 +225,9 @@ export function ViewerCanvas() {
   // Only unmounting cancels; `requested` is what prevents duplicate work.
   const mounted = useRef(true);
   const requested = useRef(new Set<string>());
+  // Whether a model arriving now should be framed: true while the view is empty
+  // and its first models are loading (below).
+  const framing = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
@@ -243,6 +250,10 @@ export function ViewerCanvas() {
       free of rendering concerns and makes the scene a function of the store,
       which is the only version of this that cannot drift.
     */
+    // An empty view frames what comes into it; one that already shows
+    // something keeps the camera where the user put it.
+    if (models.length === 0 && usePointCloudStore.getState().clouds.length === 0) framing.current = true;
+
     const live = new Set(models.map((model) => model.summary.id));
     for (const modelId of [...requested.current]) {
       if (live.has(modelId)) continue;
@@ -298,7 +309,18 @@ export function ViewerCanvas() {
             load: { status: "ready" },
           });
           setRenderedModels(renderer.modelCount);
-          renderer.fitToBounds(useViewerStore.getState().federationBounds());
+          // Only the first models into an empty view are framed, each as it
+          // arrives, until none of those opened together is still loading. A
+          // model added after that leaves the view as it is.
+          if (!framing.current) {
+            renderer.coverBounds(useViewerStore.getState().federationBounds());
+          } else {
+            renderer.fitToBounds(useViewerStore.getState().federationBounds());
+            const loading = useViewerStore.getState().models.some(
+              (entry) => entry.load.status !== "ready" && entry.load.status !== "failed",
+            );
+            if (!loading && modelFilesOpening() === 0) framing.current = false;
+          }
         })
         .catch((error: unknown) => {
           requested.current.delete(modelId);
@@ -339,6 +361,12 @@ export function ViewerCanvas() {
   }, [models, placements]);
 
   // ---- selection
+  // WASD movement, except while sketching: the marks belong to the view.
+  const sketching = sketch !== null;
+  useEffect(() => {
+    rendererRef.current?.setKeyboardNavigation(!sketching);
+  }, [sketching, ready]);
+
   useEffect(() => {
     rendererRef.current?.setSelection(selection);
   }, [selection]);
@@ -396,11 +424,12 @@ export function ViewerCanvas() {
         }),
         // A lens's ghosts are shown, see-through; an isolation shows its
         // elements solid, whatever the lens says — except those the isolation
-        // itself asked to show see-through, around the one in focus.
-        (translucent && translucent.size > 0) || ghosts
+        // itself asked to show see-through, around the one in focus. What the
+        // user made see-through stays so: it is theirs, like `hidden`.
+        (translucent && translucent.size > 0) || ghosts || userTranslucent.size > 0
           ? (expressId) => {
               const key = `${modelId}#${expressId}`;
-              if (ghosts?.has(key)) return true;
+              if (ghosts?.has(key) || userTranslucent.has(key)) return true;
               const isolated = useViewerStore.getState().isolated;
               return !!translucent?.has(key) && !isolated?.has(key);
             }
@@ -412,6 +441,7 @@ export function ViewerCanvas() {
   }, [
     models,
     hidden,
+    userTranslucent,
     isolated,
     entityTypeByRef,
     typeVisibility,
@@ -918,6 +948,8 @@ export function ViewerCanvas() {
         />
       )}
 
+      {zoomWindow && <ZoomWindowOverlay onClose={() => setZoomWindow(false)} />}
+
       <PanoramaViewer />
 
       <ViewCube
@@ -946,11 +978,9 @@ export function ViewerCanvas() {
                 setOriginsVisible(visible);
                 const renderer = rendererRef.current;
                 renderer?.setOriginsVisible(visible);
-                if (visible) {
-                  renderer?.fitToBoundsAndOrigins(
-                    useViewerStore.getState().federationBounds(),
-                  );
-                }
+                // The view stays where it is; only the far plane reaches the
+                // origins if they are further than the model.
+                if (visible) renderer?.coverBounds(useViewerStore.getState().federationBounds());
               }}
             >
               <Axis3D className="h-4 w-4" />
@@ -991,6 +1021,7 @@ export function ViewerCanvas() {
               onClick={() => {
                 // A half-placed measurement would catch Esc meant for the sketch.
                 useViewerStore.getState().setTool("select");
+                setZoomWindow(false);
                 setSketch({ initial: [] });
               }}
             >
@@ -998,6 +1029,22 @@ export function ViewerCanvas() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>{tSketch("open")}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={zoomWindow ? "secondary" : "ghost"}
+              size="sm"
+              disabled={(models.length === 0 && cloudCount === 0) || sketch !== null}
+              aria-label={t("zoomWindow")}
+              aria-pressed={zoomWindow}
+              data-zoom-window-toggle
+              onClick={() => setZoomWindow((on) => !on)}
+            >
+              <SquareDashedMousePointer className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("zoomWindow")}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1015,7 +1062,10 @@ export function ViewerCanvas() {
               <Maximize2 className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{t("fitView")}</TooltipContent>
+          <TooltipContent className="max-w-64">
+            <p>{t("fitView")}</p>
+            <p className="opacity-80" data-keyboard-move-hint>{t("keyboardMove")}</p>
+          </TooltipContent>
         </Tooltip>
       </div>
     </div>
