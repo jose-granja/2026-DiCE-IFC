@@ -27,7 +27,7 @@ import * as THREE from "three";
 import { contextFeatureAt, type ContextGeometry, type ContextFeature, type ContextFeatureRange } from "@/lib/georef/context-geometry";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { OrbitPivot } from "./orbit-pivot";
-import { windowCameraPosition, zoomWindow, type WindowCorner } from "./zoom-window";
+import { nearestVertexInWindow, windowCameraPosition, zoomWindow, type WindowBounds, type WindowCorner } from "./zoom-window";
 import { flyKeyFor, flySpeed, flyStep, keyBelongsToTarget, type FlyKey } from "./fly-keys";
 import { DEFAULT_CONTEXT_APPEARANCE, contextColourGroups, contextFeatureHidden, contextPropertyValue, contextValueKey, contextVisibleIndices, type ContextAppearance } from "./context-appearance";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
@@ -3918,6 +3918,56 @@ export class ViewerRenderer {
   }
 
   /**
+   * The drawn model vertex inside `bounds` (normalised device coordinates)
+   * nearest `centre`, in world space; null when the window holds none. What a
+   * zoom window was drawn round when nothing is under its middle — a thin
+   * alignment, a rail from far off — whose depth the zoom then goes to.
+   * Hidden elements are not in a batch's index, ghosted ones are in their own
+   * mesh, and a vertex a section plane has cut away does not count.
+   */
+  private nearestDrawnInWindow(bounds: WindowBounds, centre: { x: number; y: number }): THREE.Vector3 | null {
+    const camera = this.camera;
+    camera.updateMatrixWorld();
+    const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const toClip = new THREE.Matrix4();
+    const vertex = new THREE.Vector3();
+    let best: { point: THREE.Vector3; distanceSq: number } | null = null;
+    for (const model of this.models.values()) {
+      if (!model.group.visible) continue;
+      for (const batch of model.batches) {
+        const mesh = batch.mesh;
+        if (!mesh.visible) continue;
+        const geometry = mesh.geometry;
+        const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
+        const index = geometry.index;
+        const total = index ? index.count : positions.count;
+        const start = Math.min(geometry.drawRange.start, total);
+        const count = Math.min(geometry.drawRange.count, total - start);
+        if (count <= 0) continue;
+        mesh.updateMatrixWorld();
+        toClip.multiplyMatrices(viewProjection, mesh.matrixWorld);
+        const found = nearestVertexInWindow(
+          positions.array,
+          index ? index.array : null,
+          start,
+          count,
+          toClip.elements,
+          bounds,
+          centre,
+          (v) => this.clipPlanes.length === 0 || !this.isClipped(vertex.fromBufferAttribute(positions, v).applyMatrix4(mesh.matrixWorld)),
+        );
+        if (found && (!best || found.distanceSq < best.distanceSq)) {
+          best = {
+            point: new THREE.Vector3().fromBufferAttribute(positions, found.vertex).applyMatrix4(mesh.matrixWorld),
+            distanceSq: found.distanceSq,
+          };
+        }
+      }
+    }
+    return best?.point ?? null;
+  }
+
+  /**
    * Zoom so the rectangle between `a` and `b` (client coordinates, as a
    * pointer event gives them) fills the view: `zoom-window.ts`. The camera
    * keeps its direction; the orbit target becomes the surface under the
@@ -3951,12 +4001,15 @@ export class ViewerRenderer {
       let point: THREE.Vector3 | null = hit ? new THREE.Vector3(...hit.point) : null;
       const forward = camera.getWorldDirection(new THREE.Vector3());
       if (!point) {
+        // Nothing under the middle: the point there as deep as what the
+        // window was drawn round, or else as deep as the old target.
         const ray = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
+        const framed = this.nearestDrawnInWindow(zoom.bounds, zoom.centre);
         const fallback = anchorAtTargetDepth(
           camera.position.toArray() as Vec3,
           ray.toArray() as Vec3,
           forward.toArray() as Vec3,
-          target.toArray() as Vec3,
+          (framed ?? target).toArray() as Vec3,
         );
         if (!fallback) return false;
         point = new THREE.Vector3(...fallback);

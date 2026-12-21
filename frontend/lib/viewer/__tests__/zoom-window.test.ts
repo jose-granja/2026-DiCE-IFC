@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MIN_WINDOW_PX, windowCameraPosition, zoomWindow } from "../zoom-window";
+import { Matrix4, PerspectiveCamera } from "three";
+import { MIN_WINDOW_PX, nearestVertexInWindow, windowCameraPosition, zoomWindow } from "../zoom-window";
 import type { Vec3 } from "@/lib/ifc/types";
 
 const close = (actual: Vec3 | null, expected: Vec3) => {
@@ -15,6 +16,10 @@ describe("zoomWindow", () => {
     expect(zoom.centre.x).toBeCloseTo(-0.75);
     expect(zoom.centre.y).toBeCloseTo(0.9);
     expect(zoom.factor).toBeCloseTo(0.25);
+    expect(zoom.bounds.left).toBeCloseTo(-1);
+    expect(zoom.bounds.right).toBeCloseTo(-0.5);
+    expect(zoom.bounds.top).toBeCloseTo(1);
+    expect(zoom.bounds.bottom).toBeCloseTo(0.8);
   });
 
   it("reads a drag in any direction alike", () => {
@@ -60,5 +65,36 @@ describe("windowCameraPosition", () => {
 
   it("refuses a point behind the camera", () => {
     expect(windowCameraPosition([0, 0, 0], forward, [0, 0, 5], 0.5, 0.1)).toBeNull();
+  });
+});
+
+describe("nearestVertexInWindow", () => {
+  // At the origin, looking down −z; a square view.
+  const camera = new PerspectiveCamera(90, 1, 0.01, 1000);
+  camera.updateMatrixWorld();
+  const toClip = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  const window = { left: -0.5, right: 0.5, bottom: -0.5, top: 0.5 };
+  const centre = { x: 0, y: 0 };
+  // Projected x and y are x/−z and y/−z (90° field of view).
+  const positions = [
+    3, 0, -10, //   0: x = 0.3, in
+    40, 0, -50, //  1: x = 0.8, outside
+    0, 1, -500, //  2: y = 0.002, nearest the middle
+    0, 0, 10, //    3: behind the camera
+    -1, -1, -5, //  4: (−0.2, −0.2), in
+  ];
+
+  it("takes the vertex inside the window nearest its middle, whatever its depth", () => {
+    expect(nearestVertexInWindow(positions, null, 0, 5, toClip, window, centre)?.vertex).toBe(2);
+  });
+
+  it("reads only what the index draws", () => {
+    expect(nearestVertexInWindow(positions, [1, 4, 0], 0, 3, toClip, window, centre)?.vertex).toBe(4);
+    expect(nearestVertexInWindow(positions, [2, 1, 4, 0], 1, 1, toClip, window, centre)).toBeNull();
+  });
+
+  it("passes over a vertex behind the camera, and one not accepted", () => {
+    expect(nearestVertexInWindow(positions, [3, 1], 0, 2, toClip, window, centre)).toBeNull();
+    expect(nearestVertexInWindow(positions, null, 0, 5, toClip, window, centre, (v) => v !== 2)?.vertex).toBe(4);
   });
 });
