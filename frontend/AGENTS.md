@@ -431,9 +431,15 @@ bimaplus reference project. The contract:
 - Wrap forms in `<FormSchemaProvider schema={...}>` so `useFormSchema` resolves.
 - Validators live in `lib/validators/*-validators.ts`; enums in `config/`.
 
-**Zod stays on v3** (`^3.25.76`) — the introspection helpers read `_def.checks`
-and `_def.typeName`, which v4 restructures. Do not bump it without porting
-`lib/utils.ts`.
+**Zod is on v4** (`^4.6.7`; v3 had an unpatched memory-exhaustion advisory).
+The introspection helpers in `lib/utils.ts` read v4's own structure — `minLength`
+/ `maxLength`, `options`, `minDate` / `maxDate`, and number bounds from the
+explicit checks only (`minValue` would report `.int()`'s safe-integer range);
+`lib/__tests__/zod-form-helpers.test.ts` pins them. Two v4 changes to keep in
+mind: `.refine()` no longer wraps the object (no `ZodEffects`), and
+**`.default(value)` returns `value` without parsing it** — an object default
+whose inner fields have their own defaults must be `.prefault(value)`, as in
+`lib/project/manifest.ts`, or those fields come back missing.
 
 App-specific controls to add as the phases land: `FormSelectEPSG`,
 `FormSelectIfcEntity`, `FormSelectPropertySet`, `FormRestriction`,

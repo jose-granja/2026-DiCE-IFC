@@ -1,7 +1,7 @@
 import { FileListSchema } from "@/config";
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { z, ZodDateCheck, ZodNumberCheck } from "zod";
+import { z } from "zod";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -146,137 +146,95 @@ export function toMessages(v: unknown): string[] {
   try { return [JSON.stringify(v)]; } catch { return ["Unknown error"]; }
 }
 
-export function getMaxLength(schema: z.ZodTypeAny): number | undefined {
-  const hasMaxLength = z.object({ maxLength: z.number() }).safeParse(schema)
-  if (hasMaxLength.success) return hasMaxLength.data.maxLength
-
-  if ('unwrap' in schema && typeof schema.unwrap === 'function')
-    return getMaxLength(schema.unwrap())
-}
-
-export function getMinLength(schema: z.ZodTypeAny): number | undefined {
-  const hasMinLength = z.object({ minLength: z.number() }).safeParse(schema)
-  if (hasMinLength.success) return hasMinLength.data.minLength
-
-  if ('unwrap' in schema && typeof schema.unwrap === 'function')
-    return getMinLength(schema.unwrap())
-}
-export function getMin(schema: z.ZodTypeAny): number | undefined {
-  // First unwrap if it's optional/nullable
-  let unwrapped = schema;
-  while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-    unwrapped = unwrapped.unwrap();
+/**
+ * Peel the wrappers a form field may carry — optional, nullable, default,
+ * catch, readonly, and the pipe `z.preprocess()` builds — to reach the schema
+ * that holds the checks. Zod 4 keeps `.refine()` on the schema itself, so
+ * there is no ZodEffects layer to unwrap any more.
+ */
+function unwrapField(schema: z.ZodType): z.ZodType {
+  let current: z.ZodType = schema;
+  for (let depth = 0; depth < 32; depth++) {
+    if (
+      current instanceof z.ZodOptional ||
+      current instanceof z.ZodNullable ||
+      current instanceof z.ZodDefault ||
+      current instanceof z.ZodPrefault ||
+      current instanceof z.ZodCatch ||
+      current instanceof z.ZodReadonly
+    ) {
+      current = current._zod.def.innerType as z.ZodType;
+    } else if (current instanceof z.ZodPipe) {
+      // `z.preprocess(fn, schema)` is a pipe from a transform into the schema.
+      const { in: input, out } = current._zod.def;
+      current = (input instanceof z.ZodTransform ? out : input) as z.ZodType;
+    } else {
+      break;
+    }
   }
-  
-  // Check the internal type name instead of instanceof
-  if (unwrapped._def?.typeName === 'ZodNumber') {
-    const minCheck = unwrapped._def.checks?.find(
-      (check: ZodNumberCheck) => check.kind === "min"
-    );
-    if (minCheck) return minCheck.value;
-  }
-  
-  return undefined;
-}
-
-export function getMax(schema: z.ZodTypeAny): number | undefined {
-  let unwrapped = schema;
-  while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-    unwrapped = unwrapped.unwrap();
-  }
-  
-  if (unwrapped._def?.typeName === 'ZodNumber') {
-    const maxCheck = unwrapped._def.checks?.find(
-      (check: ZodNumberCheck) => check.kind === "max"
-    );
-    if (maxCheck) return maxCheck.value;
-  }
-  
-  return undefined;
-}
-
-export function getStep(schema: z.ZodTypeAny): number | undefined {
-  let unwrapped = schema;
-  while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-    unwrapped = unwrapped.unwrap();
-  }
-  
-  if (unwrapped._def?.typeName === 'ZodNumber') {
-    const stepCheck = unwrapped._def.checks?.find(
-      (check: ZodNumberCheck) => check.kind === "multipleOf"
-    );
-    if (stepCheck) return stepCheck.value;
-  }
-  
-  return undefined;
-}
-
-
-
-function unwrapEnumBase(schema: z.ZodTypeAny): z.ZodTypeAny {
-  let current: z.ZodTypeAny = schema;
-
-  // 1. Unwrap ZodEffects (preprocess/refine/transform)
-  while (current._def?.typeName === "ZodEffects") {
-    // ZodEffects stores inner schema in _def.schema
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    current = (current as z.ZodEffects<any>)._def.schema;
-  }
-
-  // 2. Unwrap optional / nullable via .unwrap()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  while ("unwrap" in current && typeof (current as any).unwrap === "function") {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const next = (current as any).unwrap();
-    if (next === current) break;
-    current = next;
-  }
-
-  // 3. Unwrap ZodDefault (if you ever use .default() on enums)
-  if (current._def?.typeName === "ZodDefault") {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    current = (current as any)._def.innerType;
-  }
-
   return current;
 }
 
-export function getEnumValues(
-  schema: z.ZodTypeAny
-): readonly string[] | undefined {
-  const unwrapped = unwrapEnumBase(schema);
-
-  // ZodEnum: prefer _def.values
-  if (unwrapped._def?.typeName === "ZodEnum") {
-    return (unwrapped as z.ZodEnum<[string, ...string[]]>)._def.values;
+/**
+ * The value of a number check, read from the check definitions: only an
+ * explicit `.min()` / `.max()` / `.multipleOf()` (and their aliases) counts,
+ * never the safe-integer range `.int()` implies, which `minValue` reports.
+ */
+function numberCheck(schema: z.ZodNumber, check: "greater_than" | "less_than" | "multiple_of"): number | undefined {
+  for (const entry of schema._zod.def.checks ?? []) {
+    const def = entry._zod.def as { check: string; value?: unknown };
+    if (def.check === check && typeof def.value === "number") return def.value;
   }
-
-  // Fallback: some Zod enums expose .options
-  if ("options" in unwrapped) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (unwrapped as any).options as readonly string[];
-  }
-
   return undefined;
 }
 
+export function getMaxLength(schema: z.ZodType): number | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodString ? (base.maxLength ?? undefined) : undefined;
+}
 
-export function getSchemaForPath(root: z.ZodTypeAny, path: string): z.ZodTypeAny | undefined {
+export function getMinLength(schema: z.ZodType): number | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodString ? (base.minLength ?? undefined) : undefined;
+}
+
+export function getMin(schema: z.ZodType): number | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodNumber ? numberCheck(base, "greater_than") : undefined;
+}
+
+export function getMax(schema: z.ZodType): number | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodNumber ? numberCheck(base, "less_than") : undefined;
+}
+
+export function getStep(schema: z.ZodType): number | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodNumber ? numberCheck(base, "multiple_of") : undefined;
+}
+
+export function getEnumValues(schema: z.ZodType): readonly string[] | undefined {
+  const base = unwrapField(schema);
+  if (base instanceof z.ZodEnum) return base.options.map(String);
+  return undefined;
+}
+
+export function getSchemaForPath(root: z.ZodType, path: string): z.ZodType | undefined {
   // degree[0].degree_type -> ["degree", "0", "degree_type"]
   const parts = path
     .replace(/\[(\d+)\]/g, ".$1")
     .split(".");
 
-  let current: z.ZodTypeAny | undefined = root;
+  let current: z.ZodType | undefined = root;
 
   for (const part of parts) {
     if (!current) return undefined;
 
     if (current instanceof z.ZodObject) {
-      current = current.shape[part];
+      current = current.shape[part] as z.ZodType | undefined;
     } else if (current instanceof z.ZodArray) {
       // ignore numeric index; just go to element type
-      current = current._def.type;
+      current = current.element as z.ZodType;
     } else {
       return undefined;
     }
@@ -284,58 +242,14 @@ export function getSchemaForPath(root: z.ZodTypeAny, path: string): z.ZodTypeAny
   return current;
 }
 
-// export function getEnumValues(schema: z.ZodTypeAny): readonly string[] | undefined {
-//   // First unwrap if it's optional/nullable
-//   let unwrapped = schema;
-//   while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-//     unwrapped = unwrapped.unwrap();
-//   }
-  
-//   // Check if it's a ZodEnum
-//   if (unwrapped._def?.typeName === 'ZodEnum') {
-//     return unwrapped._def.values;
-//   }
-  
-//   // Alternative: use .options property if available
-//   if ('options' in unwrapped) {
-//     return unwrapped.options as readonly string[];
-//   }
-  
-//   return undefined;
-// }
-
-export function getMinDate(schema: z.ZodTypeAny): Date | undefined {
-  // First unwrap if it's optional/nullable
-  let unwrapped = schema;
-  while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-    unwrapped = unwrapped.unwrap();
-  }
-  
-  // Check if it's a ZodDate
-  if (unwrapped._def?.typeName === 'ZodDate') {
-    const minCheck = unwrapped._def.checks?.find(
-      (check: ZodDateCheck) => check.kind === "min"
-    );
-    if (minCheck) return new Date(minCheck.value);
-  }
-  
-  return undefined;
+export function getMinDate(schema: z.ZodType): Date | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodDate && base.minDate ? new Date(base.minDate) : undefined;
 }
 
-export function getMaxDate(schema: z.ZodTypeAny): Date | undefined {
-  let unwrapped = schema;
-  while ('unwrap' in unwrapped && typeof unwrapped.unwrap === 'function') {
-    unwrapped = unwrapped.unwrap();
-  }
-  
-  if (unwrapped._def?.typeName === 'ZodDate') {
-    const maxCheck = unwrapped._def.checks?.find(
-      (check: ZodDateCheck) => check.kind === "max"
-    );
-    if (maxCheck) return new Date(maxCheck.value);
-  }
-  
-  return undefined;
+export function getMaxDate(schema: z.ZodType): Date | undefined {
+  const base = unwrapField(schema);
+  return base instanceof z.ZodDate && base.maxDate ? new Date(base.maxDate) : undefined;
 }
 
 
