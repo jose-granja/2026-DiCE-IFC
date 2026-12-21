@@ -294,7 +294,11 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
   takes the drag, so it draws a rectangle instead of orbiting; on release the
   camera keeps its direction, centres the surface under the rectangle's middle
   (the new orbit target) and moves in by the rectangle's larger share of the
-  view. Orthographic: shift, then scale the zoom. One zoom, then it closes; Esc,
+  view. When nothing is under the middle — a thin alignment from far off — it
+  goes as deep as the drawn vertex inside the rectangle nearest its middle
+  (`nearestVertexInWindow`), and only with nothing drawn inside as deep as the
+  old target: that target is the model box's middle after a fit, which for a
+  railway is empty ground nowhere near the track, and the zoom dove at it. Orthographic: shift, then scale the zoom. One zoom, then it closes; Esc,
   a right-click or a drag under 8 px close it with no change. Its Esc is taken
   in the capture phase and stopped, so a half-placed measurement survives (zoom
   in to place the second point). e2e compares the canvas's own buffer
