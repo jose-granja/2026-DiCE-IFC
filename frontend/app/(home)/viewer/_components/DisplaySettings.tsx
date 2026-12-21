@@ -389,7 +389,7 @@ export function DisplaySettings() {
                 onCheckedChange={pathTrace.setOn}
               />
             </div>
-            <p className="text-muted-foreground text-xs">{t("renderHint")}</p>
+            {/* <p className="text-muted-foreground text-xs">{t("renderHint")}</p> */}
             {pathTrace.on && (
               <p className="text-xs tabular-nums" role="status" data-path-trace-status={pathTrace.status}>
                 {pathTrace.status === "error" ? (

@@ -98,6 +98,7 @@ describe("models", () => {
       { modelId: "b", expressId: 2 },
     ]);
     useViewerStore.getState().hide([{ modelId: "a", expressId: 3 }]);
+    useViewerStore.getState().setTranslucent([{ modelId: "a", expressId: 5 }], true);
     useViewerStore
       .getState()
       .setColouring([{ ref: { modelId: "a", expressId: 4 }, colour: "#f00" }]);
@@ -107,7 +108,39 @@ describe("models", () => {
     const state = useViewerStore.getState();
     expect(state.selection).toEqual([{ modelId: "b", expressId: 2 }]);
     expect(state.hidden.size).toBe(0);
+    expect(state.translucent.size).toBe(0);
     expect(state.colouring.size).toBe(0);
+  });
+});
+
+describe("see-through elements", () => {
+  it("makes elements see-through and solid again, keeping them visible", () => {
+    const wall = { modelId: "a", expressId: 1 };
+    const slab = { modelId: "a", expressId: 2 };
+    useViewerStore.getState().setTranslucent([wall, slab], true);
+    expect([...useViewerStore.getState().translucent]).toEqual(["a#1", "a#2"]);
+    expect(useViewerStore.getState().isVisible(wall)).toBe(true);
+
+    useViewerStore.getState().setTranslucent([wall], false);
+    expect([...useViewerStore.getState().translucent]).toEqual(["a#2"]);
+  });
+
+  it("survives an isolation and is cleared by Show all", () => {
+    const wall = { modelId: "a", expressId: 1 };
+    useViewerStore.getState().setTranslucent([wall], true);
+    useViewerStore.getState().isolate([wall]);
+    expect(useViewerStore.getState().translucent.has("a#1")).toBe(true);
+
+    useViewerStore.getState().resetVisibility();
+    expect(useViewerStore.getState().translucent.size).toBe(0);
+  });
+
+  it("makes every element solid without touching hiding or isolation", () => {
+    useViewerStore.getState().setTranslucent([{ modelId: "a", expressId: 1 }], true);
+    useViewerStore.getState().hide([{ modelId: "a", expressId: 2 }]);
+    useViewerStore.getState().clearTranslucent();
+    expect(useViewerStore.getState().translucent.size).toBe(0);
+    expect(useViewerStore.getState().hidden.has("a#2")).toBe(true);
   });
 });
 

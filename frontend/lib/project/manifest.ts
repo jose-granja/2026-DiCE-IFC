@@ -291,6 +291,8 @@ export const projectManifestSchema = z.object({
         })
         .default({}),
       hidden: z.array(elementRef).max(10_000_000).default([]),
+      /** Made see-through from the viewport's menu. Absent before it existed: none. */
+      translucent: z.array(elementRef).max(10_000_000).default([]),
       isolated: z.array(elementRef).max(10_000_000).nullable().default(null),
       isolationFilterMode: z.enum(["replace", "intersect"]).nullable().default(null),
       selection: z.array(elementRef).max(10_000_000).default([]),

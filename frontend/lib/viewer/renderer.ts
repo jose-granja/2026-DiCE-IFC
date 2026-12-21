@@ -27,6 +27,8 @@ import * as THREE from "three";
 import { contextFeatureAt, type ContextGeometry, type ContextFeature, type ContextFeatureRange } from "@/lib/georef/context-geometry";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { OrbitPivot } from "./orbit-pivot";
+import { windowCameraPosition, zoomWindow, type WindowCorner } from "./zoom-window";
+import { flyKeyFor, flySpeed, flyStep, keyBelongsToTarget, type FlyKey } from "./fly-keys";
 import { DEFAULT_CONTEXT_APPEARANCE, contextColourGroups, contextFeatureHidden, contextPropertyValue, contextValueKey, contextVisibleIndices, type ContextAppearance } from "./context-appearance";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -1303,6 +1305,11 @@ export class ViewerRenderer {
   private resizeObserver: ResizeObserver;
   private frame = 0;
   private disposed = false;
+  /** The movement keys held now (`fly-keys.ts`), and when the last step was taken. */
+  private flyKeys = new Set<FlyKey>();
+  private flyFast = false;
+  private flyLast: number | null = null;
+  private flyEnabled = true;
   private clipPlanes: THREE.Plane[] = [];
   /** Shared by every model material — see `applyIfcLiteMaterialFinish`. */
   private edgeUniforms: EdgeUniforms = {
@@ -1464,6 +1471,12 @@ export class ViewerRenderer {
     // of the screen (`zoomAtCursor`). On the window in the capture phase, so it
     // runs first whatever order the browser calls a target's listeners in.
     window.addEventListener("wheel", this.onWheel, { capture: true, passive: false });
+    window.addEventListener("keydown", this.onFlyKeyDown);
+    window.addEventListener("keyup", this.onFlyKeyUp);
+    // A key released in another window never arrives here: stop rather than
+    // fly on for ever.
+    window.addEventListener("blur", this.stopFlying);
+    document.addEventListener("visibilitychange", this.stopFlying);
 
     // The lights. Their colours, strengths and the sun's direction come from
     // the light conditions (`lighting.ts`), applied by `applyLighting`.
@@ -1561,6 +1574,7 @@ export class ViewerRenderer {
   private animate = () => {
     if (this.disposed) return;
     this.frame = requestAnimationFrame(this.animate);
+    this.flyFrame();
     this.orbitPivot.update();
     this.updateOriginMarkerScales();
     this.updateSectionGizmoScales();
@@ -3057,32 +3071,33 @@ export class ViewerRenderer {
     this.orbitPivot.update();
   }
 
-  /** Frame visible model geometry together with every visible model origin. */
-  fitToBoundsAndOrigins(bounds: { min: Vec3; max: Vec3 } | null) {
-    this.leavePanorama();
+  /**
+   * Keep `bounds` and the visible model origins inside the far plane without
+   * moving the camera: a model added to a view the user has placed, or origins
+   * shown far from the model, must not be cut off by a far plane fitted to
+   * what was there before. Only ever reaches further.
+   */
+  coverBounds(bounds: { min: Vec3; max: Vec3 } | null) {
     const box = bounds
-      ? new THREE.Box3(
-          new THREE.Vector3(...bounds.min),
-          new THREE.Vector3(...bounds.max),
-        )
+      ? new THREE.Box3(new THREE.Vector3(...bounds.min), new THREE.Vector3(...bounds.max))
       : new THREE.Box3();
-    const origin = new THREE.Vector3();
-    for (const model of this.models.values()) {
-      if (!model.group.visible) continue;
-      model.originMarker.getWorldPosition(origin);
-      box.expandByPoint(origin);
-      // The IfcSite pin too, so the view that shows the origins shows where
-      // the site says it is, however far from them.
-      if (model.siteMarker) {
-        model.siteMarker.getWorldPosition(origin);
-        box.expandByPoint(origin);
+    if (this.originsVisible) {
+      const point = new THREE.Vector3();
+      for (const model of this.models.values()) {
+        if (!model.group.visible) continue;
+        box.expandByPoint(model.originMarker.getWorldPosition(point));
+        if (model.siteMarker) box.expandByPoint(model.siteMarker.getWorldPosition(point));
       }
     }
     if (box.isEmpty()) return;
-    this.fitToBounds({
-      min: box.min.toArray() as Vec3,
-      max: box.max.toArray() as Vec3,
-    });
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const reach = this.camera.position.distanceTo(sphere.center) + sphere.radius;
+    if (reach * 1.5 <= this.modelFar) return;
+    this.modelFar = reach * 1.5;
+    if (!this.globe) {
+      this.camera.far = this.modelFar;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   /**
@@ -3712,6 +3727,100 @@ export class ViewerRenderer {
     this.zoomAtCursor(event.clientX - rect.left, event.clientY - rect.top, factor);
   };
 
+  /**
+   * Turn WASD movement on or off. Off while something else owns the view, as
+   * a sketch does: its marks belong to the view they were drawn on.
+   */
+  setKeyboardNavigation(enabled: boolean) {
+    this.flyEnabled = enabled;
+    if (!enabled) this.stopFlying();
+  }
+
+  private onFlyKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Shift") this.flyFast = true;
+    const key = flyKeyFor(event);
+    if (!key || !this.flyEnabled || event.defaultPrevented || keyBelongsToTarget(event.target)) return;
+    // The view is the panorama's or a section drag's while the controls are off.
+    if (!this.controls.enabled || this.panorama) return;
+    // Nothing loaded, nothing to move through.
+    if (!this.canvas.isConnected || this.canvas.clientWidth === 0) return;
+    event.preventDefault();
+    this.flyFast = event.shiftKey;
+    if (this.flyKeys.size === 0) {
+      this.flyLast = null;
+      this.orbitPivot.set(null);
+      this.controls.dispatchEvent({ type: "start" });
+    }
+    this.flyKeys.add(key);
+  };
+
+  private onFlyKeyUp = (event: KeyboardEvent) => {
+    if (event.key === "Shift") this.flyFast = false;
+    // By code alone: Shift or Ctrl pressed since must not leave the key held.
+    const key = flyKeyFor({ code: event.code, ctrlKey: false, altKey: false, metaKey: false });
+    if (!key || !this.flyKeys.has(key)) return;
+    this.flyKeys.delete(key);
+    if (this.flyKeys.size === 0) this.endFlying();
+  };
+
+  private stopFlying = () => {
+    this.flyFast = false;
+    if (this.flyKeys.size === 0) return;
+    this.flyKeys.clear();
+    this.endFlying();
+  };
+
+  private endFlying() {
+    this.flyLast = null;
+    // `end` is what the basemap, the globe and a sketch wait for to re-read the camera.
+    this.controls.dispatchEvent({ type: "end" });
+  }
+
+  /** One frame's movement for the keys held, by the time since the last. */
+  private flyFrame() {
+    if (this.flyKeys.size === 0) return;
+    if (!this.controls.enabled || this.panorama) {
+      this.stopFlying();
+      return;
+    }
+    const now = performance.now();
+    // At most a tenth of a second: a frame after a stall must not jump.
+    const seconds = this.flyLast === null ? 1 / 60 : Math.min((now - this.flyLast) / 1000, 0.1);
+    this.flyLast = now;
+    const camera = this.camera;
+    const target = this.controls.target;
+
+    if (camera instanceof THREE.OrthographicCamera) {
+      // An orthographic view looks the same from any distance: forward and
+      // back zoom instead.
+      const along = (this.flyKeys.has("forward") ? 1 : 0) - (this.flyKeys.has("back") ? 1 : 0);
+      if (along !== 0) {
+        const rate = Math.exp(along * seconds * (this.flyFast ? 3 : 1) * 1.2);
+        camera.zoom = Math.min(Math.max(camera.zoom * rate, this.controls.minZoom), this.controls.maxZoom);
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    const keys = new Set(this.flyKeys);
+    if (camera instanceof THREE.OrthographicCamera) {
+      keys.delete("forward");
+      keys.delete("back");
+    }
+    const distance = camera instanceof THREE.OrthographicCamera
+      ? this.worldPerPixelAt(target) * Math.max(this.canvas.clientHeight, 1)
+      : camera.position.distanceTo(target);
+    const step = flyStep(keys, forward.toArray() as Vec3, flySpeed(distance, this.flyFast), seconds);
+    camera.position.x += step[0];
+    camera.position.y += step[1];
+    camera.position.z += step[2];
+    target.x += step[0];
+    target.y += step[1];
+    target.z += step[2];
+    camera.updateMatrixWorld();
+    // `orbitPivot.update` in the same frame emits `change`.
+  }
+
   /** The last wheel's anchor: picked once per gesture, not once per event. */
   private wheelAnchor: { x: number; y: number; at: number; point: THREE.Vector3 } | null = null;
 
@@ -3782,6 +3891,70 @@ export class ViewerRenderer {
     }
     this.wheelAnchor = { x: offsetX, y: offsetY, at: now, point };
     return point;
+  }
+
+  /**
+   * Zoom so the rectangle between `a` and `b` (client coordinates, as a
+   * pointer event gives them) fills the view: `zoom-window.ts`. The camera
+   * keeps its direction; the orbit target becomes the surface under the
+   * rectangle's middle (or, over empty space, the point there as deep as the
+   * old target). False when the drag was too small to zoom to.
+   */
+  zoomToWindow(a: WindowCorner, b: WindowCorner): boolean {
+    const rect = this.canvas.getBoundingClientRect();
+    const zoom = zoomWindow(
+      { x: a.x - rect.left, y: a.y - rect.top },
+      { x: b.x - rect.left, y: b.y - rect.top },
+      rect.width,
+      rect.height,
+    );
+    if (!zoom) return false;
+    this.leavePanorama();
+    const camera = this.camera;
+    const target = this.controls.target;
+    const ndc = new THREE.Vector2(zoom.centre.x, zoom.centre.y);
+
+    if (camera instanceof THREE.OrthographicCamera) {
+      // Bring the rectangle's middle to the screen's, then scale.
+      const middle = new THREE.Vector3(0, 0, 0).unproject(camera);
+      const shift = new THREE.Vector3(ndc.x, ndc.y, 0).unproject(camera).sub(middle);
+      camera.position.add(shift);
+      target.add(shift);
+      camera.zoom = Math.min(Math.max(camera.zoom / zoom.factor, this.controls.minZoom), this.controls.maxZoom);
+      camera.updateProjectionMatrix();
+    } else {
+      const hit = this.pickPoint(zoom.centrePx.x, zoom.centrePx.y, { corner: false, edgeMidpoint: false, edge: false });
+      let point: THREE.Vector3 | null = hit ? new THREE.Vector3(...hit.point) : null;
+      const forward = camera.getWorldDirection(new THREE.Vector3());
+      if (!point) {
+        const ray = new THREE.Vector3(ndc.x, ndc.y, 0.5).unproject(camera).sub(camera.position).normalize();
+        const fallback = anchorAtTargetDepth(
+          camera.position.toArray() as Vec3,
+          ray.toArray() as Vec3,
+          forward.toArray() as Vec3,
+          target.toArray() as Vec3,
+        );
+        if (!fallback) return false;
+        point = new THREE.Vector3(...fallback);
+      }
+      const next = windowCameraPosition(
+        camera.position.toArray() as Vec3,
+        forward.toArray() as Vec3,
+        point.toArray() as Vec3,
+        zoom.factor,
+        camera.near * 2,
+      );
+      if (!next) return false;
+      camera.position.set(...next);
+      target.copy(point);
+    }
+    camera.updateMatrixWorld();
+    this.orbitPivot.set(null);
+    this.controls.dispatchEvent({ type: "start" });
+    // Emits `change`, so the cube, the basemap and the globe follow.
+    this.orbitPivot.update();
+    this.controls.dispatchEvent({ type: "end" });
+    return true;
   }
 
   /** Move to a named building view without changing zoom or orbit target. */
@@ -5684,6 +5857,10 @@ export class ViewerRenderer {
     this.setContextGeometry(null);
     this.controls.removeEventListener("change", this.notifyCameraRotation);
     window.removeEventListener("wheel", this.onWheel, { capture: true });
+    window.removeEventListener("keydown", this.onFlyKeyDown);
+    window.removeEventListener("keyup", this.onFlyKeyUp);
+    window.removeEventListener("blur", this.stopFlying);
+    document.removeEventListener("visibilitychange", this.stopFlying);
     this.cameraRotationListeners.clear();
     this.projectionListeners.clear();
     this.orbitPivot.dispose();

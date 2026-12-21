@@ -155,6 +155,7 @@ export function snapshotSession(): SessionSnapshot {
     typeFilter: [...viewer.typeFilter].sort(),
     facets: facetSelectionToJson(useFacetSelectionStore.getState().selection),
     hidden: refsOf(viewer.hidden),
+    translucent: refsOf(viewer.translucent),
     isolated: viewer.isolated ? refsOf(viewer.isolated) : null,
     isolationFilterMode: viewer.isolationFilterMode,
     selection: viewer.selection.map((ref) => ({ modelId: ref.modelId, expressId: ref.expressId })),
@@ -454,6 +455,7 @@ export async function restoreProject(
   useViewerStore.setState((state) => ({
     selection: liveRefs(manifest.filters.selection, modelIds),
     hidden: keys(manifest.filters.hidden),
+    translucent: keys(manifest.filters.translucent),
     isolated: manifest.filters.isolated ? keys(manifest.filters.isolated) : null,
     isolationFilterMode: manifest.filters.isolated ? manifest.filters.isolationFilterMode : null,
     typeFilter: new Set(manifest.filters.classes),

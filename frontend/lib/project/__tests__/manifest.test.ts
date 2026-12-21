@@ -11,7 +11,7 @@ describe("project.json", () => {
     expect(manifest.pointClouds).toEqual([]);
     expect(manifest.context).toBeNull();
     expect(manifest.ids).toEqual({ validation: null, editor: null });
-    expect(manifest.filters).toMatchObject({ hidden: [], isolated: null, classes: [] });
+    expect(manifest.filters).toMatchObject({ hidden: [], translucent: [], isolated: null, classes: [] });
     expect(manifest.measurements).toEqual({ distances: [], angles: [], areas: [], volumes: [] });
     expect(manifest.viewer.camera).toBeNull();
   });

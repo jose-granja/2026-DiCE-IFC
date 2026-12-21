@@ -276,6 +276,34 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
   are whole pixels and a pointer event's are not: `e2e/cursor-zoom.spec.ts`
   puts the cursor on a whole pixel, or its probe and the zoom pick different
   points.
+- **W A S D move through the model** (Q E down and up, Shift ×3;
+  `lib/viewer/fly-keys.ts`, stepped once a frame in the renderer's loop).
+  Forward follows the view, sideways stays level, and the orbit target moves
+  with the camera, as a pan does. Keys are read by `event.code`, so the same
+  places work on any layout. A key belongs to a field, a menu, a tree or a
+  dialog when focus is there (typeahead uses letters), never to the camera;
+  with Ctrl, Alt or ⌘ it is a shortcut. Off while sketching and in a panorama;
+  in orthographic, W and S zoom. Window blur releases every key, or a key let
+  go in another window flies on for ever. Fit view's tooltip says how.
+- **Zoom window** (the dashed square beside Fit view; `ZoomWindowOverlay.tsx`,
+  `lib/viewer/zoom-window.ts`, `renderer.zoomToWindow`): a layer over the view
+  takes the drag, so it draws a rectangle instead of orbiting; on release the
+  camera keeps its direction, centres the surface under the rectangle's middle
+  (the new orbit target) and moves in by the rectangle's larger share of the
+  view. Orthographic: shift, then scale the zoom. One zoom, then it closes; Esc,
+  a right-click or a drag under 8 px close it with no change. Its Esc is taken
+  in the capture phase and stopped, so a half-placed measurement survives (zoom
+  in to place the second point). e2e compares the canvas's own buffer
+  (`toDataURL`), not a screenshot of its area: the WebGPU toast overlaps it.
+- **Only an empty view frames what comes into it.** `ViewerCanvas` fits as
+  each model's geometry arrives while `framing` is on: from an empty scene
+  until no model is loading and no file is still opening
+  (`modelFilesOpening()` in the loader, because a model enters the store only
+  once it is parsed). Files opened together are framed together. A model added
+  after that, and "Show model origins", leave the camera where the user put it
+  and only reach the far plane further (`renderer.coverBounds`); Fit view
+  frames everything when asked. `e2e/keep-view.spec.ts` tells a fit from a
+  kept view by the view cube: a fit always looks from the same side.
 - **The empty viewer offers an example model** (`ExampleModelButton.tsx`,
   `lib/viewer/example-model.ts`): `public/examples/VNGaia_example.ifc` (6.9 MB,
   IFC4, georeferenced in PT-TM06), fetched from this origin and handed to

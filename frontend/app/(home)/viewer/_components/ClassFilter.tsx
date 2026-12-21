@@ -187,8 +187,9 @@ export function VisibilityActions() {
   const resetVisibility = useViewerStore((s) => s.resetVisibility);
   const hidden = useViewerStore((s) => s.hidden);
   const isolated = useViewerStore((s) => s.isolated);
+  const translucent = useViewerStore((s) => s.translucent);
 
-  const hasOverrides = hidden.size > 0 || isolated !== null;
+  const hasOverrides = hidden.size > 0 || isolated !== null || translucent.size > 0;
 
   const actions = [
     { key: "hide", icon: EyeOff, disabled: selection.length === 0, onClick: () => hide(selection) },
