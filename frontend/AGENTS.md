@@ -269,7 +269,11 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
   dollies to the middle of the screen. The view is scaled about the surface
   under the cursor (or, over empty space, the point on its ray as deep as the
   orbit target), so that point stays put and the camera slows as it nears it,
-  stopping at twice the near plane rather than passing through. Not three's
+  stopping a couple of millimetres short (`MIN_NEAR`) rather than passing
+  through. The near plane follows the zoom (`nearForDistance`, a thousandth
+  of the distance zoomed to, never further than the one fitted to the model):
+  fixed at the fit, it held the zoom a metre off the surface on a model
+  kilometres long. Not three's
   `zoomToCursor`: it steps by the distance to the target, so it goes through a
   near wall, and its middle-button dolly reads the cursor's x as its y. Pinch
   and middle-button dolly still go to the middle. A wheel event's coordinates

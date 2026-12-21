@@ -38,6 +38,8 @@ import { getGlobeCanvas } from "./globe-canvas";
 import type { Globe } from "./globe";
 import type { WgsPoint } from "@/lib/georef/transform";
 import {
+  MIN_NEAR,
+  nearForDistance,
   orthographicPlanes,
   perspectiveDistance,
   perspectiveFitDistance,
@@ -1392,6 +1394,11 @@ export class ViewerRenderer {
   private annotationLineWidth = DEFAULT_ANNOTATION_LINE_WIDTH;
   /** Far plane for the model alone, restored when the globe is switched off. */
   private modelFar = 10_000;
+  /**
+   * Near plane fitted to the whole model: the furthest the near plane goes.
+   * Zooming in brings it closer (`followZoom`).
+   */
+  private modelNear = 0.1;
   private perspectiveFov = 60;
   private originsVisible = false;
   /** The lights; `applyLighting` sets them from the light conditions below. */
@@ -3050,7 +3057,8 @@ export class ViewerRenderer {
     // rather than leaving the camera at planet scale.
     this.modelFar = Math.max(distance * 10, 10_000);
     this.camera.far = this.globe ? EARTH_SCALE_FAR : this.modelFar;
-    this.camera.near = Math.max(distance / 10_000, 0.01);
+    this.modelNear = Math.max(distance / 10_000, 0.01);
+    this.camera.near = this.modelNear;
     if (this.camera instanceof THREE.OrthographicCamera) {
       // A bounding sphere must fit both axes; portrait viewports therefore
       // need more vertical span so the horizontal diameter is not clipped.
@@ -3853,12 +3861,13 @@ export class ViewerRenderer {
       const anchor = this.zoomAnchor(offsetX, offsetY, ndc);
       if (!anchor) return;
       const distance = camera.position.distanceTo(anchor);
-      // At the surface already: closer would put it inside the near plane.
-      if (factor < 1 && distance * factor < camera.near * 2) return;
+      // At the surface already: closer would put it inside the nearest near plane.
+      if (factor < 1 && distance * factor < MIN_NEAR * 2) return;
       const scaled = (point: THREE.Vector3) =>
         point.set(...scaleAbout(point.toArray() as Vec3, anchor.toArray() as Vec3, factor));
       scaled(camera.position);
       scaled(target);
+      this.followZoom(distance * factor);
     }
     camera.updateMatrixWorld();
     this.controls.dispatchEvent({ type: "start" });
@@ -3891,6 +3900,21 @@ export class ViewerRenderer {
     }
     this.wheelAnchor = { x: offsetX, y: offsetY, at: now, point };
     return point;
+  }
+
+  /**
+   * Bring the perspective near plane in, or back out, to suit a camera
+   * `distance` from what it zoomed to (`nearForDistance`). Fixed at the fit, it
+   * held both zooms `2 × near` short of the surface: a metre on a model a few
+   * kilometres long, too far to see a rail clip.
+   */
+  private followZoom(distance: number) {
+    const camera = this.camera;
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    const near = nearForDistance(distance, this.modelNear);
+    if (near === camera.near) return;
+    camera.near = near;
+    camera.updateProjectionMatrix();
   }
 
   /**
@@ -3942,11 +3966,12 @@ export class ViewerRenderer {
         forward.toArray() as Vec3,
         point.toArray() as Vec3,
         zoom.factor,
-        camera.near * 2,
+        MIN_NEAR * 2,
       );
       if (!next) return false;
       camera.position.set(...next);
       target.copy(point);
+      this.followZoom(camera.position.distanceTo(point));
     }
     camera.updateMatrixWorld();
     this.orbitPivot.set(null);
