@@ -2,6 +2,8 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  MIN_NEAR,
+  nearForDistance,
   orthographicPlanes,
   perspectiveDistance,
   perspectiveFitDistance,
@@ -47,4 +49,23 @@ describe("perspective model fitting", () => {
       }
     });
   }
+});
+
+describe("nearForDistance", () => {
+  it("is a thousandth of the distance zoomed to", () => {
+    expect(nearForDistance(10, 0.5)).toBeCloseTo(0.01);
+  });
+
+  it("never goes further than the near plane fitted to the model", () => {
+    expect(nearForDistance(5_000, 0.5)).toBe(0.5);
+  });
+
+  it("never comes closer than a millimetre", () => {
+    expect(nearForDistance(0.01, 0.5)).toBe(MIN_NEAR);
+  });
+
+  it("keeps the fitted plane for a distance that is not one", () => {
+    expect(nearForDistance(0, 0.5)).toBe(0.5);
+    expect(nearForDistance(Number.NaN, 0.5)).toBe(0.5);
+  });
 });

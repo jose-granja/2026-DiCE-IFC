@@ -41,6 +41,26 @@ export function perspectiveDistance(viewHeight: number, fovDegrees: number): num
   return viewHeight / (2 * Math.tan((fovDegrees * Math.PI) / 360));
 }
 
+/**
+ * The nearest a perspective camera's near plane goes, and twice it the nearest
+ * a zoom brings the camera to what it zooms to. A millimetre: the depth
+ * buffer is logarithmic, so a near plane this close costs no precision, and a
+ * kilometres-long alignment can still be zoomed down to a rail fastening.
+ */
+export const MIN_NEAR = 0.001;
+
+/**
+ * The near plane for a perspective camera `distance` from what it zoomed to: a
+ * thousandth of that distance, so the plane never cuts into it, but never
+ * further than `fitted`, the plane fitted to the whole model. A near plane
+ * fixed when the model is framed would hold the zoom metres short of the
+ * surface on a model kilometres long.
+ */
+export function nearForDistance(distance: number, fitted: number): number {
+  if (!(distance > 0)) return fitted;
+  return Math.min(fitted, Math.max(distance / 1000, MIN_NEAR));
+}
+
 /** Distance that fits a bounding sphere inside both perspective field angles. */
 export function perspectiveFitDistance(radius: number, fovDegrees: number, aspect: number): number {
   const verticalHalfAngle = (fovDegrees * Math.PI) / 360;
