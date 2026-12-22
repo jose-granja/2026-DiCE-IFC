@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import SignatureBadge from "@/components/SignatureBadge";
+import FileHeaderPopover from "./FileHeaderPopover";
 
 export function ModelList() {
   const t = useTranslations("viewer.modelList");
@@ -132,6 +133,12 @@ export function ModelList() {
                 </div>
 
                 <div className="flex shrink-0 items-center">
+                  {model.load.status !== "parsing" && (
+                    <FileHeaderPopover
+                      modelName={model.summary.name}
+                      header={model.summary.header}
+                    />
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"

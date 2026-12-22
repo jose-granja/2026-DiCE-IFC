@@ -157,3 +157,114 @@ test("hides and isolates a whole class group from its header", async ({ page }) 
     page.getByRole("button", { name: "Hide IfcSpace" }).first(),
   ).toBeVisible();
 });
+
+/**
+ * Zoom to, and the row's right-click menu. `facets-ifc4.ifc` has two walls on
+ * Level 0 and a slab on Level 1, all drawn, so a zoom to one of them visibly
+ * changes the view.
+ */
+const FACETS = path.resolve(__dirname, "../fixtures/ifc/facets-ifc4.ifc");
+const treeMenu = (page: Page) => page.locator("[data-tree-context-menu]");
+const canvasImage = (page: Page) =>
+  page
+    .locator("[data-model-canvas]")
+    .evaluate((element) => (element as HTMLCanvasElement).toDataURL("image/png"));
+const cubeRotation = (page: Page) =>
+  page
+    .locator("[data-view-cube] [style*='transform-style']")
+    .evaluate((element) => (element as HTMLElement).style.transform);
+
+async function openFacets(page: Page) {
+  await page.goto("/viewer");
+  await page.setInputFiles('input[type="file"]', [FACETS]);
+  await expect(page.locator('[data-geometry-ready="true"]')).toBeAttached({ timeout: 60_000 });
+  await page.getByRole("tab", { name: "Structure" }).click();
+  for (const storey of ["Level 0", "Level 1"]) {
+    await page
+      .getByRole("treeitem", { name: new RegExp(storey) })
+      .first()
+      .getByRole("button", { name: "Expand" })
+      .first()
+      .click();
+  }
+  await expect(page.getByRole("treeitem", { name: /^Slab A/ })).toBeVisible();
+}
+
+test("double-clicking an element in the tree zooms to it, from the side the view already looks from", async ({
+  page,
+}) => {
+  await openFacets(page);
+  const before = await canvasImage(page);
+  const rotation = await cubeRotation(page);
+
+  await page.getByRole("button", { name: /^Slab A/ }).dblclick();
+
+  await expect.poll(() => canvasImage(page), { timeout: 10_000 }).not.toBe(before);
+  expect(await cubeRotation(page)).toBe(rotation);
+  await expect(page.getByRole("treeitem", { name: /^Slab A/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("double-clicking an element with no geometry says there is nothing to zoom to", async ({ page }) => {
+  await openStorey(page);
+  await page.getByRole("button", { name: /^Wall A/ }).dblclick();
+  await expect(page.getByText("Wall A has nothing drawn to zoom to.")).toBeVisible();
+});
+
+test("a row's right-click menu zooms to, hides, isolates and makes see-through that row", async ({ page }) => {
+  await openFacets(page);
+  const wall = page.getByRole("treeitem", { name: /^Wall A/ });
+  const row = wall.getByRole("button", { name: /^Wall A/ });
+
+  await row.click({ button: "right" });
+  await expect(treeMenu(page).getByRole("menuitem")).toHaveText([
+    "Zoom to",
+    "Hide",
+    "Isolate",
+    "Make transparent",
+  ]);
+  const before = await canvasImage(page);
+  await treeMenu(page).getByRole("menuitem", { name: "Zoom to" }).click();
+  await expect.poll(() => canvasImage(page), { timeout: 10_000 }).not.toBe(before);
+  // The menu acts on the row; opening it and zooming select nothing. (Read
+  // once it has closed: an open menu hides the rest of the page from roles.)
+  await expect(wall).toHaveAttribute("aria-selected", "false");
+
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Hide" }).click();
+  await expect(wall.getByRole("button", { name: "Show Wall A" })).toBeVisible();
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Show" }).click();
+  await expect(wall.getByRole("button", { name: "Hide Wall A" })).toBeVisible();
+
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Make transparent" }).click();
+  await expect(page.locator("[data-translucent-entities]")).toHaveAttribute("data-translucent-entities", "1");
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Make solid" }).click();
+  await expect(page.locator("[data-translucent-entities]")).toHaveAttribute("data-translucent-entities", "0");
+
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Isolate" }).click();
+  await expect(wall.getByRole("button", { name: "Clear isolation for Wall A" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await row.click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Clear isolation" }).click();
+  await expect(wall.getByRole("button", { name: "Isolate Wall A" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("a storey's and a class group's right-click menus act on everything under them", async ({ page }) => {
+  await openFacets(page);
+
+  await page.getByRole("button", { name: /^Level 0/ }).click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Hide" }).click();
+  await expect(page.getByRole("treeitem", { name: /^Wall A/ }).getByRole("button", { name: "Show Wall A" })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /^Wall B/ }).getByRole("button", { name: "Show Wall B" })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /^Slab A/ }).getByRole("button", { name: "Hide Slab A" })).toBeVisible();
+
+  const slabGroup = page.getByRole("treeitem", { name: /^IfcSlab/ }).first();
+  await slabGroup.getByRole("button", { name: /^IfcSlab/ }).click({ button: "right" });
+  await treeMenu(page).getByRole("menuitem", { name: "Make transparent" }).click();
+  await expect(page.locator("[data-translucent-entities]")).toHaveAttribute("data-translucent-entities", "1");
+});

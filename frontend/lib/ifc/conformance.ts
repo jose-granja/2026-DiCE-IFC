@@ -43,6 +43,21 @@ export function runAdapterConformance(
       expect(model.byteLength).toBe(fixtures.ifc4.bytes.byteLength);
     });
 
+    it("reads the whole file header", () => {
+      expect(model.header).toEqual({
+        description: ["ViewDefinition [ReferenceView_V1.2]"],
+        implementationLevel: "2;1",
+        name: "georeferenced-wall-ifc4.ifc",
+        timeStamp: "2026-01-01T00:00:00",
+        author: ["DiCE-IFC"],
+        organization: ["UMinho"],
+        preprocessorVersion: "DiCE-IFC fixtures",
+        originatingSystem: "DiCE-IFC",
+        authorization: "",
+        schemaIdentifiers: ["IFC4"],
+      });
+    });
+
     it("reads metres as a unit scale of 1", () => {
       expect(model.lengthUnitScale).toBeCloseTo(1, 6);
     });

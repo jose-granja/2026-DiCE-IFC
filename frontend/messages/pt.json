@@ -492,7 +492,25 @@
       "buildingGeometry": "A construir geometria…",
       "hideModel": "Ocultar {name}",
       "showModel": "Mostrar {name}",
-      "closeModel": "Fechar {name}"
+      "closeModel": "Fechar {name}",
+      "header": {
+        "button": "Cabeçalho do ficheiro {name}",
+        "title": "Cabeçalho do ficheiro",
+        "notGiven": "Não indicado",
+        "noHeader": "O ficheiro não tem cabeçalho para mostrar.",
+        "fields": {
+          "description": "Descrição",
+          "implementationLevel": "Nível de implementação",
+          "name": "Nome do ficheiro",
+          "timeStamp": "Data e hora",
+          "author": "Autor",
+          "organization": "Organização",
+          "preprocessorVersion": "Versão do pré-processador",
+          "originatingSystem": "Sistema de origem",
+          "authorization": "Autorização",
+          "schemaIdentifiers": "Esquema"
+        }
+      }
     },
     "pointClouds": {
       "title": "Nuvens de pontos",
@@ -985,7 +1003,17 @@
       "isolate": "Isolar {name}",
       "clearIsolation": "Limpar isolamento de {name}",
       "moreElements": "+ {count, number} mais — use o filtro de classes para reduzir esta lista.",
-      "unknownClass": "Classe não especificada"
+      "unknownClass": "Classe não especificada",
+      "menu": {
+        "zoomTo": "Aproximar",
+        "hide": "Ocultar",
+        "show": "Mostrar",
+        "isolate": "Isolar",
+        "clearIsolation": "Limpar isolamento",
+        "makeTransparent": "Tornar transparente",
+        "makeSolid": "Tornar sólido",
+        "nothingToZoom": "{name} não tem geometria desenhada para aproximar."
+      }
     },
     "propertyPanel": {
       "ids": {

@@ -43,6 +43,7 @@ import {
 } from "@ifc-lite/data";
 import { GeometryProcessor } from "@ifc-lite/geometry";
 import type { AABB as IfcLiteAabb, RtcFrame, Vec3 as IfcLiteVec3 } from "@ifc-lite/geometry";
+import { toFileHeader } from "./file-header";
 import { collectAnnotations, emptyAnnotations } from "./annotations";
 import { collectGrids, emptyGrids } from "./grids";
 import { MutablePropertyView, StoreEditor } from "@ifc-lite/mutations";
@@ -889,6 +890,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
       byteLength: input.bytes.byteLength,
       parseTimeMs: Math.round(performance.now() - startedAt),
       lengthUnitScale: store.lengthUnitScale ?? 1,
+      header: toFileHeader(store.sourceHeader),
     };
 
     models.set(summary.id, { summary, store, view, editor, georefPatch: null });

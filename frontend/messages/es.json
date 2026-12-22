@@ -492,7 +492,25 @@
       "buildingGeometry": "Generando la geometría…",
       "hideModel": "Ocultar {name}",
       "showModel": "Mostrar {name}",
-      "closeModel": "Cerrar {name}"
+      "closeModel": "Cerrar {name}",
+      "header": {
+        "button": "Cabecera del archivo {name}",
+        "title": "Cabecera del archivo",
+        "notGiven": "No indicado",
+        "noHeader": "El archivo no tiene cabecera que mostrar.",
+        "fields": {
+          "description": "Descripción",
+          "implementationLevel": "Nivel de implementación",
+          "name": "Nombre del archivo",
+          "timeStamp": "Fecha y hora",
+          "author": "Autor",
+          "organization": "Organización",
+          "preprocessorVersion": "Versión del preprocesador",
+          "originatingSystem": "Sistema de origen",
+          "authorization": "Autorización",
+          "schemaIdentifiers": "Esquema"
+        }
+      }
     },
     "pointClouds": {
       "title": "Nubes de puntos",
@@ -985,7 +1003,17 @@
       "isolate": "Aislar {name}",
       "clearIsolation": "Quitar el aislamiento de {name}",
       "moreElements": "+ {count, number} más — usa el filtro de clases para acotar la lista.",
-      "unknownClass": "Clase no especificada"
+      "unknownClass": "Clase no especificada",
+      "menu": {
+        "zoomTo": "Acercar",
+        "hide": "Ocultar",
+        "show": "Mostrar",
+        "isolate": "Aislar",
+        "clearIsolation": "Quitar el aislamiento",
+        "makeTransparent": "Hacer transparente",
+        "makeSolid": "Hacer sólido",
+        "nothingToZoom": "{name} no tiene geometría dibujada a la que acercarse."
+      }
     },
     "propertyPanel": {
       "ids": {

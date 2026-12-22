@@ -57,6 +57,26 @@ export type ModelSummary = {
   parseTimeMs: number;
   /** Project-level length unit scale to base SI metres (1 for m, 0.001 for mm). */
   lengthUnitScale: number;
+  /** The STEP header as the file wrote it, decoded; absent when it had none. */
+  header?: FileHeader;
+};
+
+/**
+ * ISO 10303-21's three header records. Strings are decoded (`\X2\…\X0\`);
+ * a list or field the file left out is `undefined`, `''` stays `''`.
+ */
+export type FileHeader = {
+  /** FILE_DESCRIPTION's description entries, e.g. `ViewDefinition [ReferenceView_V1.2]`. */
+  description: string[];
+  implementationLevel?: string;
+  name?: string;
+  timeStamp?: string;
+  author?: string[];
+  organization?: string[];
+  preprocessorVersion?: string;
+  originatingSystem?: string;
+  authorization?: string;
+  schemaIdentifiers: string[];
 };
 
 // ---------------------------------------------------------------------------

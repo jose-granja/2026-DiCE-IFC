@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Box,
   ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
   Filter,
+  FilterX,
+  Focus,
   Layers,
   Shapes,
+  SquareDashed,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import type { SpatialNodeView } from "@/lib/ifc/types";
 import {
@@ -20,6 +25,7 @@ import {
   topLevelElements,
   type ElementParts,
 } from "@/lib/viewer/hierarchy";
+import { getActiveRenderer } from "@/lib/viewer/active-renderer";
 import { getModelHandle } from "@/lib/viewer/loader";
 import {
   refKey,
@@ -27,13 +33,28 @@ import {
   type EntityRef,
   type ViewerModel,
 } from "@/lib/viewer/store";
+import { zoomToRefs } from "@/lib/viewer/zoom-to-refs";
 import { Badge } from "@/components/ui/badge";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 
 /**
  * The federated spatial tree: one root per model, then that model's own
  * hierarchy. Selecting a spatial node selects every object in that subtree;
  * its action buttons apply the same scope to visibility and isolation.
+ *
+ * A double-click on a node or an element zooms to it (`zoomToRefs`, as a
+ * double-click in the viewport does), and a right-click on any row — node,
+ * group or element — opens `TreeRowMenu`: zoom to, hide, isolate, make
+ * transparent, on that row's scope. The menu acts on the row, not the
+ * selection, so right-clicking a storey never changes what is selected.
  */
 export function SpatialTree() {
   const t = useTranslations("viewer.spatialTree");
@@ -152,64 +173,67 @@ function TreeNode({
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={hasSelection}
     >
-      <div
-        className={cn(
-          "hover:bg-accent flex items-center gap-1",
-          fullySelected && "bg-accent text-accent-foreground",
-          hasSelection && !fullySelected && "bg-accent/50",
-        )}
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
-      >
-        {hasChildren ? (
+      <TreeRowMenu refs={refs} label={label}>
+        <div
+          className={cn(
+            "hover:bg-accent data-[state=open]:bg-accent flex items-center gap-1",
+            fullySelected && "bg-accent text-accent-foreground",
+            hasSelection && !fullySelected && "bg-accent/50",
+          )}
+          style={{ paddingLeft: `${depth * 12 + 8}px` }}
+        >
+          {hasChildren ? (
+            <button
+              type="button"
+              aria-label={expanded ? t("collapse") : t("expand")}
+              onClick={() => setOpen((value) => !value)}
+              className="shrink-0 p-0.5"
+            >
+              <Chevron open={expanded} />
+            </button>
+          ) : (
+            <span className="w-4 shrink-0" />
+          )}
+
           <button
             type="button"
-            aria-label={expanded ? t("collapse") : t("expand")}
-            onClick={() => setOpen((value) => !value)}
-            className="shrink-0 p-0.5"
+            onClick={(event) => {
+              if (event.shiftKey) {
+                // Shift adds a subtree. If it is already fully selected, the
+                // same gesture removes it as a group.
+                select(refs, fullySelected ? "toggle" : "add");
+              } else {
+                select(refs, "replace");
+              }
+            }}
+            onDoubleClick={() => zoomToScope(refs, label, t)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+            title={label}
           >
-            <Chevron open={expanded} />
-          </button>
-        ) : (
-          <span className="w-4 shrink-0" />
-        )}
-
-        <button
-          type="button"
-          onClick={(event) => {
-            if (event.shiftKey) {
-              // Shift adds a subtree. If it is already fully selected, the
-              // same gesture removes it as a group.
-              select(refs, fullySelected ? "toggle" : "add");
-            } else {
-              select(refs, "replace");
-            }
-          }}
-          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
-          title={label}
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {label}
-            {node.elevation !== undefined && (
-              <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">
-                {node.elevation.toFixed(2)} m
-              </span>
+            <span className="min-w-0 flex-1 truncate">
+              {label}
+              {node.elevation !== undefined && (
+                <span className="text-muted-foreground ml-1.5 text-xs tabular-nums">
+                  {node.elevation.toFixed(2)} m
+                </span>
+              )}
+            </span>
+            {/* Every spatial-structure class the engine reports — project, site,
+                building, storey, space, spatial zone — not a hardcoded list, so
+                a class this tree has never special-cased still gets a badge. */}
+            {node.type && (
+              <Badge
+                variant="outline"
+                className="h-4 shrink-0 px-1 text-[10px] font-normal"
+              >
+                {node.type}
+              </Badge>
             )}
-          </span>
-          {/* Every spatial-structure class the engine reports — project, site,
-              building, storey, space, spatial zone — not a hardcoded list, so
-              a class this tree has never special-cased still gets a badge. */}
-          {node.type && (
-            <Badge
-              variant="outline"
-              className="h-4 shrink-0 px-1 text-[10px] font-normal"
-            >
-              {node.type}
-            </Badge>
-          )}
-        </button>
+          </button>
 
-        <VisibilityActions refs={refs} label={label} />
-      </div>
+          <VisibilityActions refs={refs} label={label} />
+        </div>
+      </TreeRowMenu>
 
       {expanded && (
         <div role="group">
@@ -313,24 +337,26 @@ function GroupHeader({
   depth: number;
 }) {
   return (
-    <div
-      className="hover:bg-accent flex items-center gap-1 text-xs"
-      style={{ paddingLeft: `${depth * 12 + 8}px` }}
-    >
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex min-w-0 flex-1 items-center gap-1 py-1 text-left"
+    <TreeRowMenu refs={refs} label={label}>
+      <div
+        className="hover:bg-accent data-[state=open]:bg-accent flex items-center gap-1 text-xs"
+        style={{ paddingLeft: `${depth * 12 + 8}px` }}
       >
-        <Chevron open={open} />
-        <Shapes className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
-        <span className="text-muted-foreground mr-1 shrink-0 tabular-nums">
-          {count}
-        </span>
-      </button>
-      <VisibilityActions refs={refs} label={label} compact />
-    </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 items-center gap-1 py-1 text-left"
+        >
+          <Chevron open={open} />
+          <Shapes className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+          <span className="text-muted-foreground mr-1 shrink-0 tabular-nums">
+            {count}
+          </span>
+        </button>
+        <VisibilityActions refs={refs} label={label} compact />
+      </div>
+    </TreeRowMenu>
   );
 }
 
@@ -552,61 +578,64 @@ function ElementRow({
       aria-expanded={hasParts ? expanded : undefined}
       aria-selected={selectedCount > 0}
     >
-      <div
-        ref={(element) => {
-          // Group selection highlights many rows. Scrolling is useful only for
-          // a single element picked from the viewport.
-          if (isSelected && selection.length === 1 && element) {
-            element.scrollIntoView({ block: "nearest" });
-          }
-        }}
-        className={cn(
-          "hover:bg-accent flex items-center gap-1 py-0.5 text-xs",
-          fullySelected && "bg-accent text-accent-foreground",
-          selectedCount > 0 && !fullySelected && "bg-accent/50",
-        )}
-        style={{ paddingLeft: `${depth * 12 + 12}px` }}
-      >
-        {hasParts ? (
+      <TreeRowMenu refs={refs} label={label}>
+        <div
+          ref={(element) => {
+            // Group selection highlights many rows. Scrolling is useful only for
+            // a single element picked from the viewport.
+            if (isSelected && selection.length === 1 && element) {
+              element.scrollIntoView({ block: "nearest" });
+            }
+          }}
+          className={cn(
+            "hover:bg-accent data-[state=open]:bg-accent flex items-center gap-1 py-0.5 text-xs",
+            fullySelected && "bg-accent text-accent-foreground",
+            selectedCount > 0 && !fullySelected && "bg-accent/50",
+          )}
+          style={{ paddingLeft: `${depth * 12 + 12}px` }}
+        >
+          {hasParts ? (
+            <button
+              type="button"
+              aria-label={expanded ? t("collapse") : t("expand")}
+              onClick={() => setOpen((value) => !value)}
+              className="shrink-0"
+            >
+              <Chevron open={expanded} />
+            </button>
+          ) : (
+            <span className="w-3.5 shrink-0" />
+          )}
           <button
             type="button"
-            aria-label={expanded ? t("collapse") : t("expand")}
-            onClick={() => setOpen((value) => !value)}
-            className="shrink-0"
+            onClick={(event) => {
+              if (!event.shiftKey) select(refs, "replace");
+              else if (!hasParts) select(refs, "toggle");
+              else select(refs, fullySelected ? "toggle" : "add");
+            }}
+            onDoubleClick={() => zoomToScope(refs, label, t)}
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+            title={label}
           >
-            <Chevron open={expanded} />
+            <Layers className="text-muted-foreground h-3 w-3 shrink-0" />
+            <span className="truncate">{label}</span>
+            {hasParts && (
+              <span className="text-muted-foreground shrink-0 tabular-nums">
+                {ownParts!.length}
+              </span>
+            )}
+            {type && (
+              <Badge
+                variant="outline"
+                className="h-4 shrink-0 px-1 text-[10px] font-normal"
+              >
+                {type}
+              </Badge>
+            )}
           </button>
-        ) : (
-          <span className="w-3.5 shrink-0" />
-        )}
-        <button
-          type="button"
-          onClick={(event) => {
-            if (!event.shiftKey) select(refs, "replace");
-            else if (!hasParts) select(refs, "toggle");
-            else select(refs, fullySelected ? "toggle" : "add");
-          }}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-          title={label}
-        >
-          <Layers className="text-muted-foreground h-3 w-3 shrink-0" />
-          <span className="truncate">{label}</span>
-          {hasParts && (
-            <span className="text-muted-foreground shrink-0 tabular-nums">
-              {ownParts!.length}
-            </span>
-          )}
-          {type && (
-            <Badge
-              variant="outline"
-              className="h-4 shrink-0 px-1 text-[10px] font-normal"
-            >
-              {type}
-            </Badge>
-          )}
-        </button>
-        <VisibilityActions refs={refs} label={label} compact />
-      </div>
+          <VisibilityActions refs={refs} label={label} compact />
+        </div>
+      </TreeRowMenu>
 
       {expanded && (
         <div role="group">
@@ -711,12 +740,7 @@ function VisibilityActions({
   const show = useViewerStore((state) => state.show);
   const isolate = useViewerStore((state) => state.isolate);
   const clearIsolation = useViewerStore((state) => state.clearIsolation);
-  const keys = refs.map(refKey);
-  const hasHidden = keys.some((key) => hidden.has(key));
-  const isIsolated =
-    isolated !== null &&
-    isolated.size === keys.length &&
-    keys.every((key) => isolated.has(key));
+  const { hasHidden, isIsolated } = scopeState(refs, hidden, isolated);
   const buttonClass = cn(
     "hover:bg-background/80 shrink-0 rounded p-1",
     compact ? "h-5 w-5" : "h-6 w-6",
@@ -755,6 +779,113 @@ function VisibilityActions({
         <Filter className="h-3.5 w-3.5" aria-hidden />
       </button>
     </span>
+  );
+}
+
+/** Whether any of a row's elements is hidden, and whether the row is exactly what is isolated. */
+function scopeState(
+  refs: EntityRef[],
+  hidden: ReadonlySet<string>,
+  isolated: ReadonlySet<string> | null,
+) {
+  const keys = refs.map(refKey);
+  return {
+    keys,
+    hasHidden: keys.some((key) => hidden.has(key)),
+    isIsolated:
+      isolated !== null &&
+      isolated.size === keys.length &&
+      keys.every((key) => isolated.has(key)),
+  };
+}
+
+type TreeT = ReturnType<typeof useTranslations<"viewer.spatialTree">>;
+
+/**
+ * Frame a row's elements from the current side. Says so when there is
+ * nothing to frame — a node of representation-less elements, or one whose
+ * geometry is still loading — rather than leaving a double-click to do
+ * nothing at all.
+ */
+function zoomToScope(refs: EntityRef[], label: string, t: TreeT) {
+  const renderer = getActiveRenderer();
+  if (!renderer) return;
+  if (!zoomToRefs(renderer, refs, useViewerStore.getState().isVisible)) {
+    toast.info(t("menu.nothingToZoom", { name: label }));
+  }
+}
+
+/**
+ * The right-click menu of a tree row. The row is the trigger, so the browser's
+ * context-menu key and Shift+F10 open it too, on the focused row.
+ */
+function TreeRowMenu({
+  refs,
+  label,
+  children,
+}: {
+  refs: EntityRef[];
+  label: string;
+  children: ReactElement;
+}) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent data-tree-context-menu className="min-w-48">
+        <TreeRowMenuItems refs={refs} label={label} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** Mounted only while the menu is open, so a closed row subscribes to nothing. */
+function TreeRowMenuItems({ refs, label }: { refs: EntityRef[]; label: string }) {
+  const t = useTranslations("viewer.spatialTree");
+  const hidden = useViewerStore((state) => state.hidden);
+  const isolated = useViewerStore((state) => state.isolated);
+  const translucent = useViewerStore((state) => state.translucent);
+  const { keys, hasHidden, isIsolated } = scopeState(refs, hidden, isolated);
+  // Solid again only when all of it is see-through, as in the viewport's menu.
+  const allTranslucent = keys.length > 0 && keys.every((key) => translucent.has(key));
+  const empty = refs.length === 0;
+
+  const toggleHidden = () => {
+    const store = useViewerStore.getState();
+    if (hasHidden) store.show(refs);
+    else store.hide(refs);
+  };
+  const toggleIsolation = () => {
+    const store = useViewerStore.getState();
+    // `intersect`, as the row's own isolate button: the subtree is a scope the
+    // class filter can still narrow.
+    if (isIsolated) store.clearIsolation();
+    else store.isolate(refs, "intersect");
+  };
+
+  return (
+    <>
+      <ContextMenuLabel className="max-w-64 truncate text-xs">{label}</ContextMenuLabel>
+      <ContextMenuItem disabled={empty} onSelect={() => zoomToScope(refs, label, t)}>
+        <Focus />
+        {t("menu.zoomTo")}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem disabled={empty} onSelect={toggleHidden}>
+        {hasHidden ? <Eye /> : <EyeOff />}
+        {hasHidden ? t("menu.show") : t("menu.hide")}
+      </ContextMenuItem>
+      <ContextMenuItem disabled={empty} onSelect={toggleIsolation}>
+        {isIsolated ? <FilterX /> : <Filter />}
+        {isIsolated ? t("menu.clearIsolation") : t("menu.isolate")}
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={empty}
+        onSelect={() => useViewerStore.getState().setTranslucent(refs, !allTranslucent)}
+      >
+        {allTranslucent ? <Box /> : <SquareDashed />}
+        {allTranslucent ? t("menu.makeSolid") : t("menu.makeTransparent")}
+      </ContextMenuItem>
+    </>
   );
 }
 
