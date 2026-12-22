@@ -315,3 +315,41 @@ test("does not warn when the file has both", async ({ page }) => {
   await expect(page.getByText("LoGeoRef 50").first()).toBeVisible();
   await expect(page.locator("[data-missing-georef]")).toHaveCount(0);
 });
+
+test("with several files loaded, a dropdown picks whose georeferencing is checked", async ({ page }) => {
+  // One file georeferenced, one with both entities taken out: switching must
+  // change the report, not just the label.
+  const wall = fs.readFileSync(IFC4, "utf8");
+  const bare = {
+    name: "bare-wall.ifc",
+    mimeType: "application/x-step",
+    buffer: Buffer.from(
+      wall
+        .split("\n")
+        .filter((line) => !["IFCPROJECTEDCRS", "IFCMAPCONVERSION"].some((type) => line.includes(`= ${type}(`)))
+        .join("\n"),
+    ),
+  };
+
+  await page.goto("/viewer");
+  await page.setInputFiles('input[type="file"]', [IFC4]);
+  await expect(page.locator("[data-rendered-models='1']")).toBeAttached({ timeout: 60_000 });
+  await page.getByRole("tab", { name: "Geo", exact: true }).click();
+
+  // One file: nothing to choose.
+  await expect(page.getByRole("combobox", { name: "File" })).toHaveCount(0);
+
+  await page.setInputFiles('input[type="file"]', [bare]);
+  await expect(page.locator("[data-rendered-models='2']")).toBeAttached({ timeout: 60_000 });
+
+  const picker = page.getByRole("combobox", { name: "File" });
+  await expect(picker).toBeVisible();
+  await expect(page.getByText("LoGeoRef 50").first()).toBeVisible();
+  await expect(page.locator("[data-missing-georef]")).toHaveCount(0);
+
+  await picker.click();
+  await page.getByRole("option", { name: "bare-wall.ifc" }).click();
+  await expect(picker).toContainText("bare-wall.ifc");
+  await expect(page.locator("[data-missing-georef]")).toContainText("Georeferencing information is missing");
+  await expect(page.getByText("LoGeoRef 40").first()).toBeVisible();
+});

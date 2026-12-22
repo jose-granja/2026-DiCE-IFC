@@ -1197,6 +1197,7 @@
       }
     },
     "georefPanel": {
+      "file": "Ficheiro",
       "loadModel": "Carregue um modelo para verificar a sua georreferenciação.",
       "tabs": {
         "report": "Relatório",
