@@ -1197,6 +1197,7 @@
       }
     },
     "georefPanel": {
+      "file": "File",
       "loadModel": "Load a model to check its georeferencing.",
       "tabs": {
         "report": "Report",

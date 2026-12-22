@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslations } from "next-intl";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_EPSG } from "@/config";
 import { isTrivialMapConversion, resolveEpsgCode } from "@/lib/georef/logeoref";
 import { draftFromFile, useGeorefStore, type FilePlacement } from "@/lib/georef/store";
@@ -249,6 +250,25 @@ export function GeorefPanels() {
           </p>
         ) : (
           <Tabs defaultValue="report" className="flex min-h-0 flex-1 flex-col">
+            {ready.length > 1 && (
+              // With several files federated, each has its own georeferencing:
+              // pick which one the report, placement and points are about.
+              // Switching discards the current draft (see `selectModel`).
+              <div className="px-2 pt-2">
+                <Select value={model.summary.id} onValueChange={selectModel}>
+                  <SelectTrigger size="sm" className="h-8 w-full text-xs" aria-label={t("file")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ready.map((entry) => (
+                      <SelectItem key={entry.summary.id} value={entry.summary.id} className="text-xs">
+                        {entry.summary.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {georeference && <MissingGeorefWarning view={georeference} />}
             <TabsList className="m-2 grid grid-cols-3 bg-transparent p-0">
               <TabsTrigger value="report" className="text-xs">
