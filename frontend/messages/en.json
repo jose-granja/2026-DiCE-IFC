@@ -492,7 +492,25 @@
       "buildingGeometry": "Building geometry…",
       "hideModel": "Hide {name}",
       "showModel": "Show {name}",
-      "closeModel": "Close {name}"
+      "closeModel": "Close {name}",
+      "header": {
+        "button": "File header of {name}",
+        "title": "File header",
+        "notGiven": "Not given",
+        "noHeader": "The file has no header to show.",
+        "fields": {
+          "description": "Description",
+          "implementationLevel": "Implementation level",
+          "name": "File name",
+          "timeStamp": "Time stamp",
+          "author": "Author",
+          "organization": "Organization",
+          "preprocessorVersion": "Preprocessor version",
+          "originatingSystem": "Originating system",
+          "authorization": "Authorization",
+          "schemaIdentifiers": "Schema"
+        }
+      }
     },
     "pointClouds": {
       "title": "Point clouds",
@@ -985,7 +1003,17 @@
       "isolate": "Isolate {name}",
       "clearIsolation": "Clear isolation for {name}",
       "moreElements": "+ {count, number} more — use the class filter to narrow this down.",
-      "unknownClass": "Unspecified class"
+      "unknownClass": "Unspecified class",
+      "menu": {
+        "zoomTo": "Zoom to",
+        "hide": "Hide",
+        "show": "Show",
+        "isolate": "Isolate",
+        "clearIsolation": "Clear isolation",
+        "makeTransparent": "Make transparent",
+        "makeSolid": "Make solid",
+        "nothingToZoom": "{name} has nothing drawn to zoom to."
+      }
     },
     "propertyPanel": {
       "ids": {

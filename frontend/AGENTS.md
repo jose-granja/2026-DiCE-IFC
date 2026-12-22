@@ -303,6 +303,20 @@ panels in dark, a soft `#e0e6f0` page with translucent white panels in light,
   in the capture phase and stopped, so a half-placed measurement survives (zoom
   in to place the second point). e2e compares the canvas's own buffer
   (`toDataURL`), not a screenshot of its area: the WebGPU toast overlaps it.
+- **Zoom to keeps the view's direction** (`lib/viewer/zoom-to-refs.ts`): a
+  double-click on an element in the viewport, or on a node or element in the
+  Structure tree, frames it from the side the camera already looks from. The
+  tree frames only the shown elements of a node (all of them when none is
+  shown), and says so in a toast when nothing has geometry. A tree row's
+  right-click menu (`TreeRowMenu`: zoom to, hide, isolate, make transparent)
+  acts on that row's scope, never the selection, and selects nothing; isolate
+  is `intersect`, as the row's own button.
+- **The Models panel shows each file's header** (`FileHeaderPopover.tsx`,
+  `lib/ifc/file-header.ts`): every attribute of FILE_DESCRIPTION, FILE_NAME
+  and FILE_SCHEMA, under its label and its ISO 10303-21 name, empty ones as
+  "Not given" (buildingSMART's header check reports them). The engine reads
+  and decodes it; the adapter copies it into `ModelSummary.header` on load, so
+  opening the popover asks the worker nothing.
 - **Only an empty view frames what comes into it.** `ViewerCanvas` fits as
   each model's geometry arrives while `framing` is on: from an empty scene
   until no model is loading and no file is still opening

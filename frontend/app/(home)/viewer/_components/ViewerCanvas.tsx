@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { ViewerRenderer, detectWebGpu } from "@/lib/viewer/renderer";
+import { zoomToRefs } from "@/lib/viewer/zoom-to-refs";
 import { setActiveRenderer } from "@/lib/viewer/active-renderer";
 import { usePointClouds } from "./usePointClouds";
 import { usePointCloudStore } from "@/lib/viewer/pointcloud-store";
@@ -759,18 +760,10 @@ export function ViewerCanvas() {
 
     const rect = event.currentTarget.getBoundingClientRect();
     const hit = renderer.pick(event.clientX - rect.left, event.clientY - rect.top);
-    if (!hit) return;
-    const bounds = renderer.boundsOfRefs([hit]);
-    if (!bounds) return;
+    if (!hit || !zoomToRefs(renderer, [hit])) return;
 
     // A shift double click toggles twice on the way here; leave it selected.
     if (!store.isSelected(hit)) store.select([hit], event.shiftKey ? "toggle" : "replace");
-    const { position, target } = renderer.getCameraState();
-    renderer.fitToBounds(bounds, [
-      position[0] - target[0],
-      position[1] - target[1],
-      position[2] - target[2],
-    ]);
   };
 
   /**
