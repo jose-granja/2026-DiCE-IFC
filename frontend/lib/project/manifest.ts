@@ -27,7 +27,7 @@ import { z } from "zod";
 
 import { HATCH_PATTERNS } from "@/lib/viewer/section-cap";
 import { lensListSchema } from "@/lib/lens/schema";
-import { TYPE_VISIBILITY_CATEGORIES } from "@/lib/viewer/type-visibility";
+import { DEFAULT_TYPE_VISIBILITY, TYPE_VISIBILITY_CATEGORIES } from "@/lib/viewer/type-visibility";
 import { GLOBE_IMAGERY, GLOBE_LAYERS } from "@/lib/viewer/globe-layers";
 import { DEFAULT_PROPERTY_DECIMALS, MAX_PROPERTY_DECIMALS } from "@/lib/viewer/property-format";
 import { ANNOTATION_LINE_WIDTH_RANGE, DEFAULT_ANNOTATION_LINE_WIDTH } from "@/lib/viewer/annotation-line-width";
@@ -120,11 +120,14 @@ const measurements = z.object({
     .max(10_000),
 });
 
+// A switch absent from the file is one added since it was saved: its default.
 const typeVisibility = z.object(
-  Object.fromEntries(TYPE_VISIBILITY_CATEGORIES.map((category) => [category, z.boolean()])) as Record<
-    (typeof TYPE_VISIBILITY_CATEGORIES)[number],
-    z.ZodBoolean
-  >,
+  Object.fromEntries(
+    TYPE_VISIBILITY_CATEGORIES.map((category) => [
+      category,
+      z.boolean().default(DEFAULT_TYPE_VISIBILITY[category]),
+    ]),
+  ) as Record<(typeof TYPE_VISIBILITY_CATEGORIES)[number], z.ZodDefault<z.ZodBoolean>>,
 );
 
 const facetDimension = textList.optional();

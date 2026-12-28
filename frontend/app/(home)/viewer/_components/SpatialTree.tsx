@@ -21,9 +21,12 @@ import { toast } from "sonner";
 import type { SpatialNodeView } from "@/lib/ifc/types";
 import {
   elementSubtreeIds,
+  elementVoidIds,
   subtreeRefs,
+  subtreeVoidRefs,
   topLevelElements,
   type ElementParts,
+  type ElementVoids,
 } from "@/lib/viewer/hierarchy";
 import { getActiveRenderer } from "@/lib/viewer/active-renderer";
 import { getModelHandle } from "@/lib/viewer/loader";
@@ -33,6 +36,7 @@ import {
   type EntityRef,
   type ViewerModel,
 } from "@/lib/viewer/store";
+import { isSeeThroughType, voidCategory } from "@/lib/viewer/type-visibility";
 import { zoomToRefs } from "@/lib/viewer/zoom-to-refs";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -55,6 +59,11 @@ import { cn } from "@/lib/utils";
  * group or element — opens `TreeRowMenu`: zoom to, hide, isolate, make
  * transparent, on that row's scope. The menu acts on the row, not the
  * selection, so right-clicking a storey never changes what is selected.
+ *
+ * Openings and earthworks cuts are listed under the element they void. A row
+ * carries them apart from its scope (`voids` beside `refs`): hiding a wall
+ * hides its openings, but selecting or isolating it leaves them out, because
+ * an isolation overrides the Visibility switches and would draw them over it.
  */
 export function SpatialTree() {
   const t = useTranslations("viewer.spatialTree");
@@ -135,6 +144,7 @@ function TreeNode({
   const select = useViewerStore((state) => state.select);
   const selection = useViewerStore((state) => state.selection);
   const refs = useMemo(() => subtreeRefs(node, modelId), [modelId, node]);
+  const voids = useMemo(() => subtreeVoidRefs(node, modelId), [modelId, node]);
   const selectedKeys = useMemo(
     () => new Set(selection.map(refKey)),
     [selection],
@@ -149,7 +159,8 @@ function TreeNode({
   const hasChildren = node.children.length > 0 || node.elementIds.length > 0;
   // Reveal a single element picked in the viewport. A subtree selection can
   // contain thousands of refs, so it must not force every descendant open.
-  const expanded = open || (selection.length === 1 && hasSelection);
+  const expanded =
+    open || (selection.length === 1 && (hasSelection || holdsSelection(voids, selectedKeys)));
   const label = node.name || `#${node.expressId}`;
 
   // A storey's spatial children are almost always a flat run of `IfcSpace` —
@@ -173,7 +184,7 @@ function TreeNode({
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={hasSelection}
     >
-      <TreeRowMenu refs={refs} label={label}>
+      <TreeRowMenu refs={refs} voids={voids} label={label}>
         <div
           className={cn(
             "hover:bg-accent data-[state=open]:bg-accent flex items-center gap-1",
@@ -231,7 +242,7 @@ function TreeNode({
             )}
           </button>
 
-          <VisibilityActions refs={refs} label={label} />
+          <VisibilityActions refs={refs} voids={voids} label={label} />
         </div>
       </TreeRowMenu>
 
@@ -252,6 +263,7 @@ function TreeNode({
             <ElementList
               elementIds={topLevelElements(node)}
               parts={node.elementParts ?? NO_PARTS}
+              voids={node.elementVoids ?? NO_VOIDS}
               modelId={modelId}
               depth={depth + 1}
             />
@@ -288,6 +300,10 @@ function SpaceGroup({
     }
     return [...all.values()];
   }, [spaces, modelId]);
+  const voids = useMemo(
+    () => spaces.flatMap((space) => subtreeVoidRefs(space, modelId)),
+    [spaces, modelId],
+  );
 
   return (
     <div role="treeitem" aria-expanded={open} aria-selected={false}>
@@ -297,6 +313,7 @@ function SpaceGroup({
         open={open}
         onToggle={() => setOpen((value) => !value)}
         refs={refs}
+        voids={voids}
         depth={depth}
       />
 
@@ -327,6 +344,7 @@ function GroupHeader({
   open,
   onToggle,
   refs,
+  voids,
   depth,
 }: {
   label: string;
@@ -334,10 +352,11 @@ function GroupHeader({
   open: boolean;
   onToggle: () => void;
   refs: EntityRef[];
+  voids: EntityRef[];
   depth: number;
 }) {
   return (
-    <TreeRowMenu refs={refs} label={label}>
+    <TreeRowMenu refs={refs} voids={voids} label={label}>
       <div
         className="hover:bg-accent data-[state=open]:bg-accent flex items-center gap-1 text-xs"
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
@@ -354,7 +373,7 @@ function GroupHeader({
             {count}
           </span>
         </button>
-        <VisibilityActions refs={refs} label={label} compact />
+        <VisibilityActions refs={refs} voids={voids} label={label} compact />
       </div>
     </TreeRowMenu>
   );
@@ -364,6 +383,11 @@ function GroupHeader({
 const ELEMENT_CAP = 200;
 
 const NO_PARTS: ElementParts = {};
+const NO_VOIDS: ElementVoids = {};
+
+/** Whether any of `refs` is selected. */
+const holdsSelection = (refs: EntityRef[], selectedKeys: ReadonlySet<string>) =>
+  refs.some((ref) => selectedKeys.has(refKey(ref)));
 
 /** Grouping key for an element `entityTypeByRef` has no entry for yet — still loading, or a class-less mesh. */
 const UNKNOWN_CLASS = "";
@@ -380,11 +404,13 @@ const UNKNOWN_CLASS = "";
 function ElementList({
   elementIds,
   parts,
+  voids,
   modelId,
   depth,
 }: {
   elementIds: number[];
   parts: ElementParts;
+  voids: ElementVoids;
   modelId: string;
   depth: number;
 }) {
@@ -448,6 +474,7 @@ function ElementList({
           shown={group.shown}
           namesById={namesById}
           parts={parts}
+          voids={voids}
           modelId={modelId}
           depth={depth}
         />
@@ -462,6 +489,7 @@ function ClassGroup({
   shown,
   namesById,
   parts,
+  voids,
   modelId,
   depth,
 }: {
@@ -470,6 +498,7 @@ function ClassGroup({
   shown: number[];
   namesById: Map<number, string>;
   parts: ElementParts;
+  voids: ElementVoids;
   modelId: string;
   depth: number;
 }) {
@@ -486,6 +515,13 @@ function ClassGroup({
     }
     return [...all].map((expressId) => ({ modelId, expressId }));
   }, [ids, modelId, parts]);
+  const voidRefs = useMemo(
+    () =>
+      [...new Set(ids.flatMap((expressId) => elementVoidIds(expressId, parts, voids)))].map(
+        (expressId) => ({ modelId, expressId }),
+      ),
+    [ids, modelId, parts, voids],
+  );
 
   return (
     <div role="treeitem" aria-expanded={open} aria-selected={false}>
@@ -495,6 +531,7 @@ function ClassGroup({
         open={open}
         onToggle={() => setOpen((value) => !value)}
         refs={refs}
+        voids={voidRefs}
         depth={depth}
       />
 
@@ -508,6 +545,7 @@ function ClassGroup({
               type={type}
               name={namesById.get(expressId)}
               parts={parts}
+              voids={voids}
               depth={depth + 1}
             />
           ))}
@@ -529,7 +567,8 @@ function ClassGroup({
  * One element. With parts (`IfcRelAggregates`) — a curtain wall's plates and
  * members, a stair's flights — it opens onto them, as on ifclite.com, and
  * selecting, hiding or isolating it acts on the whole: a curtain wall draws
- * nothing itself, so its own id alone would select nothing visible.
+ * nothing itself, so its own id alone would select nothing visible. After its
+ * parts come the openings and cuts made in it.
  */
 function ElementRow({
   expressId,
@@ -537,6 +576,7 @@ function ElementRow({
   type,
   name,
   parts,
+  voids,
   depth,
 }: {
   expressId: number;
@@ -544,6 +584,7 @@ function ElementRow({
   type: string;
   name: string | undefined;
   parts: ElementParts;
+  voids: ElementVoids;
   depth: number;
 }) {
   const t = useTranslations("viewer.spatialTree");
@@ -552,10 +593,19 @@ function ElementRow({
   const [open, setOpen] = useState(false);
   const ownParts = parts[expressId];
   const hasParts = (ownParts?.length ?? 0) > 0;
+  const beneath = useMemo(
+    () => [...(parts[expressId] ?? []), ...(voids[expressId] ?? [])],
+    [expressId, parts, voids],
+  );
+  const hasBeneath = beneath.length > 0;
   const refs = useMemo(
     () =>
       elementSubtreeIds(expressId, parts).map((id) => ({ modelId, expressId: id })),
     [expressId, modelId, parts],
+  );
+  const voidRefs = useMemo(
+    () => elementVoidIds(expressId, parts, voids).map((id) => ({ modelId, expressId: id })),
+    [expressId, modelId, parts, voids],
   );
   const selectedKeys = useMemo(() => new Set(selection.map(refKey)), [selection]);
   const isSelected = selectedKeys.has(refKey({ modelId, expressId }));
@@ -566,7 +616,11 @@ function ElementRow({
   // Reveal a single part picked in the viewport, as `TreeNode` reveals an
   // element: a plate clicked in the 3D view opens its curtain wall here.
   const expanded =
-    hasParts && (open || (selection.length === 1 && selectedCount > 0 && !isSelected));
+    hasBeneath &&
+    (open ||
+      (selection.length === 1 &&
+        !isSelected &&
+        (selectedCount > 0 || holdsSelection(voidRefs, selectedKeys))));
   // A name still loading reads as the express id, the same fallback the tree
   // always used — never a blank row while the fetch is in flight.
   const label = name || `#${expressId}`;
@@ -575,10 +629,10 @@ function ElementRow({
     <div
       role="treeitem"
       aria-label={label}
-      aria-expanded={hasParts ? expanded : undefined}
+      aria-expanded={hasBeneath ? expanded : undefined}
       aria-selected={selectedCount > 0}
     >
-      <TreeRowMenu refs={refs} label={label}>
+      <TreeRowMenu refs={refs} voids={voidRefs} label={label} type={type}>
         <div
           ref={(element) => {
             // Group selection highlights many rows. Scrolling is useful only for
@@ -594,7 +648,7 @@ function ElementRow({
           )}
           style={{ paddingLeft: `${depth * 12 + 12}px` }}
         >
-          {hasParts ? (
+          {hasBeneath ? (
             <button
               type="button"
               aria-label={expanded ? t("collapse") : t("expand")}
@@ -619,9 +673,9 @@ function ElementRow({
           >
             <Layers className="text-muted-foreground h-3 w-3 shrink-0" />
             <span className="truncate">{label}</span>
-            {hasParts && (
+            {hasBeneath && (
               <span className="text-muted-foreground shrink-0 tabular-nums">
-                {ownParts!.length}
+                {beneath.length}
               </span>
             )}
             {type && (
@@ -633,15 +687,16 @@ function ElementRow({
               </Badge>
             )}
           </button>
-          <VisibilityActions refs={refs} label={label} compact />
+          <VisibilityActions refs={refs} voids={voidRefs} label={label} type={type} compact />
         </div>
       </TreeRowMenu>
 
       {expanded && (
         <div role="group">
           <PartList
-            partIds={ownParts!}
+            partIds={beneath}
             parts={parts}
+            voids={voids}
             modelId={modelId}
             depth={depth + 1}
           />
@@ -652,18 +707,20 @@ function ElementRow({
 }
 
 /**
- * An element's parts, in the file's order, as ElementRows of their own (a
- * part can have parts). Names are fetched only once the whole is opened, and
+ * What is under an element — its parts, then its voids, each in the file's
+ * order — as ElementRows of their own (a part can have parts, and voids). Names are fetched only once the whole is opened, and
  * capped like a class group.
  */
 function PartList({
   partIds,
   parts,
+  voids,
   modelId,
   depth,
 }: {
   partIds: readonly number[];
   parts: ElementParts;
+  voids: ElementVoids;
   modelId: string;
   depth: number;
 }) {
@@ -709,6 +766,7 @@ function PartList({
           }
           name={byId.get(expressId)?.name}
           parts={parts}
+          voids={voids}
           depth={depth}
         />
       ))}
@@ -724,23 +782,61 @@ function PartList({
   );
 }
 
+/**
+ * A row's eye, for its buttons and its menu alike: whether it reads as hidden,
+ * and what clicking it does.
+ *
+ * Hiding takes the row's voids along; only its own elements decide how it
+ * reads, so one hidden cut does not make the terrain look hidden. An opening
+ * or a cut whose Visibility switch is off is not drawn whatever its own state,
+ * so its eye reads as hidden and turns the switch on — otherwise clicking it
+ * would change nothing on screen. One the user isolated is drawn regardless.
+ */
+function useRowEye(refs: EntityRef[], voids: EntityRef[], type?: string) {
+  const hidden = useViewerStore((state) => state.hidden);
+  const isolated = useViewerStore((state) => state.isolated);
+  const typeVisibility = useViewerStore((state) => state.typeVisibility);
+  const { hasHidden } = scopeState(refs, hidden, isolated);
+  const category = voidCategory(type);
+  const isolatedHere = isolated !== null && refs.every((ref) => isolated.has(refKey(ref)));
+  /** The switch that keeps this row from being drawn, if one does. */
+  const offGroup = category && !typeVisibility[category] && !isolatedHere ? category : undefined;
+  const reads = hasHidden || offGroup !== undefined;
+
+  const toggle = () => {
+    const store = useViewerStore.getState();
+    if (offGroup) store.setTypeVisibility(offGroup, true);
+    if (reads) store.show([...refs, ...voids]);
+    else store.hide([...refs, ...voids]);
+  };
+  return { isHidden: reads, offGroup, toggle };
+}
+
 function VisibilityActions({
   refs,
+  voids,
   label,
+  type,
   compact = false,
 }: {
   refs: EntityRef[];
+  voids: EntityRef[];
   label: string;
+  /** The IFC class, on an element's own row. */
+  type?: string;
   compact?: boolean;
 }) {
   const t = useTranslations("viewer.spatialTree");
+  const tGroups = useTranslations("viewer.typeVisibility");
+  const eye = useRowEye(refs, voids, type);
   const hidden = useViewerStore((state) => state.hidden);
   const isolated = useViewerStore((state) => state.isolated);
-  const hide = useViewerStore((state) => state.hide);
-  const show = useViewerStore((state) => state.show);
   const isolate = useViewerStore((state) => state.isolate);
   const clearIsolation = useViewerStore((state) => state.clearIsolation);
-  const { hasHidden, isIsolated } = scopeState(refs, hidden, isolated);
+  const { isIsolated } = scopeState(refs, hidden, isolated);
+  const eyeLabel = eye.offGroup
+    ? t("showWithGroup", { name: label, group: tGroups(`${eye.offGroup}.label`) })
+    : t(eye.isHidden ? "show" : "hide", { name: label });
   const buttonClass = cn(
     "hover:bg-background/80 shrink-0 rounded p-1",
     compact ? "h-5 w-5" : "h-6 w-6",
@@ -750,12 +846,12 @@ function VisibilityActions({
     <span className="mr-1 flex shrink-0 items-center gap-0.5">
       <button
         type="button"
-        className={cn(buttonClass, hasHidden && "text-muted-foreground")}
-        aria-label={t(hasHidden ? "show" : "hide", { name: label })}
-        title={t(hasHidden ? "show" : "hide", { name: label })}
-        onClick={() => (hasHidden ? show(refs) : hide(refs))}
+        className={cn(buttonClass, eye.isHidden && "text-muted-foreground")}
+        aria-label={eyeLabel}
+        title={eyeLabel}
+        onClick={eye.toggle}
       >
-        {hasHidden ? (
+        {eye.isHidden ? (
           <EyeOff className="h-3.5 w-3.5" aria-hidden />
         ) : (
           <Eye className="h-3.5 w-3.5" aria-hidden />
@@ -821,39 +917,49 @@ function zoomToScope(refs: EntityRef[], label: string, t: TreeT) {
  */
 function TreeRowMenu({
   refs,
+  voids,
   label,
+  type,
   children,
 }: {
   refs: EntityRef[];
+  voids: EntityRef[];
   label: string;
+  type?: string;
   children: ReactElement;
 }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent data-tree-context-menu className="min-w-48">
-        <TreeRowMenuItems refs={refs} label={label} />
+        <TreeRowMenuItems refs={refs} voids={voids} label={label} type={type} />
       </ContextMenuContent>
     </ContextMenu>
   );
 }
 
 /** Mounted only while the menu is open, so a closed row subscribes to nothing. */
-function TreeRowMenuItems({ refs, label }: { refs: EntityRef[]; label: string }) {
+function TreeRowMenuItems({
+  refs,
+  voids,
+  label,
+  type,
+}: {
+  refs: EntityRef[];
+  voids: EntityRef[];
+  label: string;
+  type?: string;
+}) {
   const t = useTranslations("viewer.spatialTree");
+  const eye = useRowEye(refs, voids, type);
   const hidden = useViewerStore((state) => state.hidden);
   const isolated = useViewerStore((state) => state.isolated);
   const translucent = useViewerStore((state) => state.translucent);
-  const { keys, hasHidden, isIsolated } = scopeState(refs, hidden, isolated);
+  const { keys, isIsolated } = scopeState(refs, hidden, isolated);
   // Solid again only when all of it is see-through, as in the viewport's menu.
   const allTranslucent = keys.length > 0 && keys.every((key) => translucent.has(key));
   const empty = refs.length === 0;
 
-  const toggleHidden = () => {
-    const store = useViewerStore.getState();
-    if (hasHidden) store.show(refs);
-    else store.hide(refs);
-  };
   const toggleIsolation = () => {
     const store = useViewerStore.getState();
     // `intersect`, as the row's own isolate button: the subtree is a scope the
@@ -870,16 +976,17 @@ function TreeRowMenuItems({ refs, label }: { refs: EntityRef[]; label: string })
         {t("menu.zoomTo")}
       </ContextMenuItem>
       <ContextMenuSeparator />
-      <ContextMenuItem disabled={empty} onSelect={toggleHidden}>
-        {hasHidden ? <Eye /> : <EyeOff />}
-        {hasHidden ? t("menu.show") : t("menu.hide")}
+      <ContextMenuItem disabled={empty} onSelect={eye.toggle}>
+        {eye.isHidden ? <Eye /> : <EyeOff />}
+        {eye.isHidden ? t("menu.show") : t("menu.hide")}
       </ContextMenuItem>
       <ContextMenuItem disabled={empty} onSelect={toggleIsolation}>
         {isIsolated ? <FilterX /> : <Filter />}
         {isIsolated ? t("menu.clearIsolation") : t("menu.isolate")}
       </ContextMenuItem>
       <ContextMenuItem
-        disabled={empty}
+        // A cut is always see-through: there is nothing to toggle.
+        disabled={empty || isSeeThroughType(type)}
         onSelect={() => useViewerStore.getState().setTranslucent(refs, !allTranslucent)}
       >
         {allTranslucent ? <Box /> : <SquareDashed />}

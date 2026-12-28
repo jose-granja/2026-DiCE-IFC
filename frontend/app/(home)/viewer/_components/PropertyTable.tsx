@@ -24,8 +24,11 @@ export type PropertyTableRow = {
 
 export type PropertyTableGroup = { id: string; name?: string; rows: PropertyTableRow[] };
 
-/** One layout for IFC attributes, property sets, IDS requirements and GIS metadata. */
-export function PropertyTable({ rows = [], groups, empty }: { rows?: PropertyTableRow[]; groups?: PropertyTableGroup[]; empty?: string }) {
+/**
+ * One layout for IFC attributes, property sets, IDS requirements and GIS metadata.
+ * `nameHeader` heads the first column in place of "Property" (the Attributes tab says "Name").
+ */
+export function PropertyTable({ rows = [], groups, empty, nameHeader }: { rows?: PropertyTableRow[]; groups?: PropertyTableGroup[]; empty?: string; nameHeader?: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const t = useTranslations("viewer.propertyPanel");
   const sections = (groups ?? [{ id: "all", rows }]).filter((group) => group.rows.length);
@@ -34,7 +37,7 @@ export function PropertyTable({ rows = [], groups, empty }: { rows?: PropertyTab
   return (
     <table className="w-full table-fixed text-left text-xs" data-property-table>
       <thead><tr className="border-b text-muted-foreground">
-        <th scope="col" className="w-3/5 pb-2 pr-2 font-medium">{t("property")}</th>
+        <th scope="col" className="w-3/5 pb-2 pr-2 font-medium">{nameHeader ?? t("property")}</th>
         <th scope="col" className="pb-2 font-medium">{t("value")}</th>
       </tr></thead>
       {sections.map((group) => {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { SpatialNodeView } from "@/lib/ifc/types";
-import { elementSubtreeIds, subtreeRefs, topLevelElements } from "../hierarchy";
+import {
+  elementSubtreeIds,
+  elementVoidIds,
+  subtreeRefs,
+  subtreeVoidRefs,
+  topLevelElements,
+} from "../hierarchy";
 
 const tree: SpatialNodeView = {
   expressId: 1,
@@ -92,5 +98,41 @@ describe("topLevelElements", () => {
         children: [],
       }),
     ).toEqual([20, 30]);
+  });
+});
+
+describe("voids", () => {
+  // A wall (30) with an opening (31), and an assembly (20) whose part (21) has
+  // one (22). The exporter also contains opening 31 in the storey itself.
+  const storey: SpatialNodeView = {
+    expressId: 1,
+    type: "IfcBuildingStorey",
+    name: "Level 0",
+    elementIds: [20, 30, 31],
+    elementParts: { 20: [21] },
+    elementVoids: { 21: [22], 30: [31] },
+    children: [],
+  };
+
+  it("stay out of what selecting or isolating a storey covers, even when contained in it", () => {
+    // An isolation overrides the Visibility switches: an opening in it would be drawn over its wall.
+    expect(subtreeRefs(storey, "m").map((ref) => ref.expressId)).toEqual([20, 21, 30, 1]);
+  });
+
+  it("are listed apart, so hiding a storey hides them too", () => {
+    const parent: SpatialNodeView = {
+      expressId: 2, type: "IfcBuilding", name: "B", elementIds: [], children: [storey],
+    };
+    expect(subtreeVoidRefs(parent, "m").map((ref) => ref.expressId)).toEqual([22, 31]);
+  });
+
+  it("include those of an element's parts", () => {
+    expect(elementVoidIds(20, storey.elementParts!, storey.elementVoids!)).toEqual([22]);
+    expect(elementVoidIds(30, storey.elementParts!, storey.elementVoids!)).toEqual([31]);
+    expect(elementVoidIds(31, storey.elementParts!, storey.elementVoids!)).toEqual([]);
+  });
+
+  it("are shown under their host only", () => {
+    expect(topLevelElements(storey)).toEqual([20, 30]);
   });
 });

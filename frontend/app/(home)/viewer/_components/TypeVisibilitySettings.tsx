@@ -9,6 +9,7 @@ import {
   Map,
   Pencil,
   Settings2,
+  Shovel,
   Square,
   SquareDashed,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const CATEGORY_ICONS: Record<TypeVisibilityCategory, Icon> = {
   spaces: Box,
   spatialZones: Boxes,
   openings: Square,
+  excavations: Shovel,
   virtualElements: SquareDashed,
   site: Map,
   annotations: Pencil,

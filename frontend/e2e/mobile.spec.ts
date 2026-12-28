@@ -2,12 +2,27 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const IFC = path.resolve(__dirname, "../fixtures/ifc/georeferenced-wall-ifc4.ifc");
+const CLOUD = path.resolve(__dirname, "../fixtures/pointcloud/patch.ply");
 const CONTEXT = path.resolve(__dirname, "../fixtures/cityjson/neighbour.city.json");
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 async function expectNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+}
+/** Every button over the scene can be reached: whole, inside the canvas, and at touch size. */
+async function expectCanvasButtonsInside(page: Page, count: number) {
+  const canvas = (await page.locator("[data-model-canvas]").boundingBox())!;
+  const buttons = page.locator(".viewer-canvas-actions button");
+  await expect(buttons).toHaveCount(count);
+  for (const button of await buttons.all()) {
+    const bounds = (await button.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+  }
 }
 async function load(page: Page) {
   await page.goto("/viewer");
@@ -57,6 +72,17 @@ test("floating panels preserve the scene, selected properties and GIS work", asy
   await page.getByRole("button", { name: "Close tools panel" }).tap();
   expect((await page.locator("[data-model-canvas]").boundingBox())!.width).toBe(canvas.width);
   await expect(page.locator("[data-rendered-models]")).toHaveAttribute("data-rendered-models", "1");
+});
+
+test("the buttons over the scene stay inside it, with a point cloud's extra one too", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/viewer");
+  await expectCanvasButtonsInside(page, 7);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('input[type="file"]').first().setInputFiles(CLOUD);
+  await expect(page.locator("[data-edge-shading-toggle]")).toBeVisible({ timeout: 60_000 });
+  await expectCanvasButtonsInside(page, 8);
+  await expectNoOverflow(page);
 });
 
 test("narrow phones, landscape, desktop resizing and deep links", async ({ page }, testInfo) => {
@@ -165,7 +191,7 @@ test("mobile navigation and IDS authoring remain usable in both languages", asyn
   await page.screenshot({ path: testInfo.outputPath("phone-ids.png"), fullPage: true });
   await expectNoOverflow(page);
   await page.getByRole("button", { name: "Language" }).tap();
-  await page.getByRole("menuitem", { name: "Português" }).tap();
+  await page.getByRole("menuitem", { name: "Português (Portugal)", exact: true }).tap();
   await page.getByRole("button", { name: "Abrir navegação" }).tap();
   await page.getByRole("dialog").getByRole("link", { name: "Visualizador", exact: true }).tap();
   await page.getByRole("button", { name: "Ferramentas", exact: true }).tap();

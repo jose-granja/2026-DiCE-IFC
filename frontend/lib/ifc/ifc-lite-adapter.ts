@@ -411,6 +411,28 @@ async function idsAccessor(store: IfcDataStore): Promise<ReturnType<typeof creat
   return accessor;
 }
 
+/**
+ * Reads the `PredefinedType` that filters, groups and suggestions go by: the
+ * one the properties panel shows (`effectivePredefinedType`), so the type's
+ * before the element's own. It is the enumeration value, "USERDEFINED" rather
+ * than the text naming it, and "" when neither has one. Make one reader per
+ * walk over a model: it reads each type object once, however many elements
+ * share it.
+ */
+function predefinedTypeReader(store: IfcDataStore): (expressId: number) => string {
+  const types = new Map<number, Parameters<typeof effectivePredefinedType>[1]>();
+  return (expressId) => {
+    const typeId = store.relationships?.getRelated(expressId, RelationshipType.DefinesByType, "inverse")[0];
+    let type = typeId === undefined ? null : types.get(typeId);
+    if (type === undefined && typeId !== undefined) {
+      const entity = store.getEntity(typeId);
+      type = entity ? { type: entity.type, attributes: extractAllEntityAttributes(store, typeId) } : null;
+      types.set(typeId, type);
+    }
+    return effectivePredefinedType(extractAllEntityAttributes(store, expressId), type ?? null)?.enumValue ?? "";
+  };
+}
+
 function typeObjectFor(store: IfcDataStore, expressId: number): TypeObjectView | null {
   const typeId = store.relationships?.getRelated(expressId, RelationshipType.DefinesByType, "inverse")[0];
   if (typeId === undefined) return null;
@@ -790,6 +812,10 @@ function toSpatialNodeView(node: SpatialNode): SpatialNodeView {
  * onto its plates and members). Walked as `placedProducts` walks parts —
  * `Aggregates` also records `IfcRelNests`, spatial elements are structure and
  * never parts, and a malformed file's cycle is cut where it closes.
+ *
+ * With them, `elementVoids`: the openings and earthworks cuts made in those
+ * elements and parts. IFC contains a void nowhere, so its host is the only
+ * place the tree can list it.
  */
 function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNodeView {
   const graph = store.relationships;
@@ -804,12 +830,17 @@ function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNo
 
   const annotate = (node: SpatialNodeView): SpatialNodeView => {
     const parts: Record<number, number[]> = {};
+    const voids: Record<number, number[]> = {};
     const seen = new Set<number>();
     const queue = [...node.elementIds];
     while (queue.length > 0) {
       const id = queue.pop()!;
       if (seen.has(id)) continue;
       seen.add(id);
+      const cuts = graph
+        .getRelated(id, RelationshipType.VoidsElement, "forward")
+        .filter((cut) => cut !== id);
+      if (cuts.length > 0) voids[id] = cuts;
       const direct = graph
         .getRelated(id, RelationshipType.Aggregates, "forward")
         .filter((part) => !spatial.has(part) && part !== id);
@@ -818,9 +849,12 @@ function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNo
       for (const part of direct) if (!seen.has(part)) queue.push(part);
     }
     const children = node.children.map(annotate);
-    return Object.keys(parts).length > 0
-      ? { ...node, children, elementParts: parts }
-      : { ...node, children };
+    return {
+      ...node,
+      children,
+      ...(Object.keys(parts).length > 0 ? { elementParts: parts } : {}),
+      ...(Object.keys(voids).length > 0 ? { elementVoids: voids } : {}),
+    };
   };
   return annotate(root);
 }
@@ -1009,6 +1043,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     const quantitySets = new Map<string, Set<string>>();
     const materials = new Set<string>();
     const predefinedTypes = new Set<string>();
+    const readPredefinedType = predefinedTypeReader(store);
     const objectTypes = new Set<string>();
     // Keyed by system, because a code only means anything inside one: a model
     // may carry Uniclass and OmniClass at once, and offering their codes in one
@@ -1039,12 +1074,8 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
 
       const attributes = extractEntityAttributesOnDemand(store, expressId);
       if (attributes.objectType?.trim()) objectTypes.add(attributes.objectType.trim());
-      const predefinedType = extractAllEntityAttributes(store, expressId).find(
-        (attribute) => attribute.name.toLocaleLowerCase() === "predefinedtype",
-      )?.value;
-      if (predefinedType !== undefined && String(predefinedType).trim()) {
-        predefinedTypes.add(String(predefinedType).trim());
-      }
+      const predefinedType = readPredefinedType(expressId);
+      if (predefinedType) predefinedTypes.add(predefinedType);
 
       for (const material of extractAllMaterialsOnDemand(store, expressId)) {
         if (material.name) materials.add(material.name);
@@ -1424,14 +1455,12 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
 
       const wantedSystem = source.kind === "classification" ? source.system?.trim() : undefined;
       const systemMatcher = wantedSystem ? compileTextMatcher(wantedSystem) : null;
+      const readPredefinedType = predefinedTypeReader(store);
 
       for (const expressId of occurrences) {
         if (source.kind === "predefinedType") {
-          const value = extractAllEntityAttributes(store, expressId).find(
-            (attribute) => attribute.name.toLocaleLowerCase() === "predefinedtype",
-          )?.value;
-          const text = value === undefined || value === null ? "" : String(value).trim();
-          if (text) add(text, expressId);
+          const value = readPredefinedType(expressId);
+          if (value) add(value, expressId);
         } else if (source.kind === "classification") {
           for (const entry of extractClassificationsOnDemand(store, expressId)) {
             if (entry.unresolved) continue;
@@ -1483,6 +1512,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     const placed = placedProducts(store);
 
     const needsPredefinedType = compiled.predefinedTypes.length > 0;
+    const readPredefinedType = predefinedTypeReader(store);
     const needsMaterials =
       compiled.materials.length > 0 || compiled.materialCategories.length > 0;
 
@@ -1499,13 +1529,7 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
         if (!entity) continue;
         const attributes = extractEntityAttributesOnDemand(store, expressId);
 
-        const predefinedType = needsPredefinedType
-          ? String(
-              extractAllEntityAttributes(store, expressId).find(
-                (attribute) => attribute.name.toLocaleLowerCase() === "predefinedtype",
-              )?.value ?? "",
-            ).trim()
-          : "";
+        const predefinedType = needsPredefinedType ? readPredefinedType(expressId) : "";
 
         const materials = needsMaterials
           ? flattenMaterials(extractAllMaterialsOnDemand(store, expressId))
@@ -1611,17 +1635,14 @@ export const ifcLiteAdapter: IfcEngineAdapter = {
     }
     candidateIds.sort((a, b) => a - b);
 
+    const readPredefinedType = predefinedTypeReader(store);
     const rows: QuantityQueryResult["rows"] = [];
     for (const expressId of candidateIds) {
       const entity = store.getEntity(expressId);
       if (!entity) continue;
       const type = normalizeIfcTypeName(entity.type);
       const attributes = extractEntityAttributesOnDemand(store, expressId);
-      const predefinedType = String(
-        extractAllEntityAttributes(store, expressId).find(
-          (attribute) => attribute.name.toLocaleLowerCase() === "predefinedtype",
-        )?.value ?? "",
-      ).trim();
+      const predefinedType = readPredefinedType(expressId);
       const objectType = attributes.objectType?.trim() ?? "";
       if (
         wantedPredefinedTypes.length > 0 &&

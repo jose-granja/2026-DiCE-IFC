@@ -2,6 +2,13 @@ import type { SpatialNodeView } from "@/lib/ifc/types";
 import type { EntityRef } from "./store";
 
 export type ElementParts = Readonly<Record<number, readonly number[]>>;
+/** A host's id to the openings and cuts made in it (`SpatialNodeView.elementVoids`). */
+export type ElementVoids = Readonly<Record<number, readonly number[]>>;
+
+/** Every void a node lists under a host, at its own level. */
+function voidsAt(node: SpatialNodeView): Set<number> {
+  return new Set(Object.values(node.elementVoids ?? {}).flat());
+}
 
 /**
  * Every selectable IFC object represented by a spatial branch.
@@ -17,6 +24,10 @@ export type ElementParts = Readonly<Record<number, readonly number[]>>;
  * clicking a storey or a building in the tree must leave that node's own ref
  * last — otherwise the panel shows whatever descendant traversal happened to
  * visit last, not the storey/building the user actually clicked.
+ *
+ * Voids are left out, even one the file also contains here: an isolation
+ * overrides the Visibility switches, so an opening in it would be drawn over
+ * its wall. `subtreeVoidRefs` lists them, for hiding.
  */
 export function subtreeRefs(
   node: SpatialNodeView,
@@ -35,7 +46,9 @@ export function subtreeRefs(
   const visit = (current: SpatialNodeView) => {
     if (current.expressId > 0) ids.add(current.expressId);
     const parts = current.elementParts ?? {};
+    const voids = voidsAt(current);
     for (const expressId of current.elementIds) {
+      if (voids.has(expressId)) continue;
       ids.add(expressId);
       addParts(expressId, parts);
     }
@@ -49,6 +62,26 @@ export function subtreeRefs(
   }
 
   return [...ids].map((expressId) => ({ modelId, expressId }));
+}
+
+/** Every opening and cut beneath a spatial node: what hiding it hides besides `subtreeRefs`. */
+export function subtreeVoidRefs(node: SpatialNodeView, modelId: string): EntityRef[] {
+  const ids = new Set<number>();
+  const visit = (current: SpatialNodeView) => {
+    for (const id of voidsAt(current)) ids.add(id);
+    current.children.forEach(visit);
+  };
+  visit(node);
+  return [...ids].map((expressId) => ({ modelId, expressId }));
+}
+
+/** The openings and cuts made in an element or in any of its parts. */
+export function elementVoidIds(
+  expressId: number,
+  parts: ElementParts,
+  voids: ElementVoids,
+): number[] {
+  return [...new Set(elementSubtreeIds(expressId, parts).flatMap((id) => voids[id] ?? []))];
 }
 
 /**
@@ -77,12 +110,11 @@ export function elementSubtreeIds(expressId: number, parts: ElementParts): numbe
  * The elements a node lists at its own level: `elementIds` without any that
  * is also a part of another element there. Parts are shown under their whole,
  * so an exporter that contains a curtain wall's plates in the storey as well
- * does not list each plate twice.
+ * does not list each plate twice. Voids likewise, under their host.
  */
 export function topLevelElements(node: SpatialNodeView): number[] {
-  const parts = node.elementParts;
-  if (!parts) return node.elementIds;
-  const isPart = new Set<number>();
-  for (const list of Object.values(parts)) for (const id of list) isPart.add(id);
-  return node.elementIds.filter((id) => !isPart.has(id));
+  if (!node.elementParts && !node.elementVoids) return node.elementIds;
+  const nested = voidsAt(node);
+  for (const list of Object.values(node.elementParts ?? {})) for (const id of list) nested.add(id);
+  return node.elementIds.filter((id) => !nested.has(id));
 }

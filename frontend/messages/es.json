@@ -655,6 +655,11 @@
         "description": "Huecos de puertas y ventanas",
         "toggle": "Mostrar huecos"
       },
+      "excavations": {
+        "label": "Excavaciones",
+        "description": "Cortes del terreno, translúcidos",
+        "toggle": "Mostrar excavaciones"
+      },
       "virtualElements": {
         "label": "Elementos virtuales",
         "description": "Límites no físicos",
@@ -1000,6 +1005,7 @@
       "expand": "Expandir",
       "hide": "Ocultar {name}",
       "show": "Mostrar {name}",
+      "showWithGroup": "Mostrar {name} (activa «{group}» en Visibilidad)",
       "isolate": "Aislar {name}",
       "clearIsolation": "Quitar el aislamiento de {name}",
       "moreElements": "+ {count, number} más — usa el filtro de clases para acotar la lista.",
@@ -1062,6 +1068,7 @@
       "no": "No",
       "emptyValue": "Sin valor",
       "property": "Propiedad",
+      "nameHeader": "Nombre",
       "value": "Valor actual",
       "category": "Categoría",
       "description": "Descripción",

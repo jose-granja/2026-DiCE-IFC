@@ -321,7 +321,7 @@ function IfcPropertyPanel() {
               data-section={t("attributes")}
             >
               <SectionTitle icon={Info} title={t("headings.attributes")} count={attributeRows.length} />
-              <PropertyTable rows={attributeRows} />
+              <PropertyTable rows={attributeRows} nameHeader={t("nameHeader")} />
             </TabsContent>
 
             <TabsContent
