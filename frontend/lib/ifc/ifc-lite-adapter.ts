@@ -790,6 +790,10 @@ function toSpatialNodeView(node: SpatialNode): SpatialNodeView {
  * onto its plates and members). Walked as `placedProducts` walks parts —
  * `Aggregates` also records `IfcRelNests`, spatial elements are structure and
  * never parts, and a malformed file's cycle is cut where it closes.
+ *
+ * With them, `elementVoids`: the openings and earthworks cuts made in those
+ * elements and parts. IFC contains a void nowhere, so its host is the only
+ * place the tree can list it.
  */
 function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNodeView {
   const graph = store.relationships;
@@ -804,12 +808,17 @@ function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNo
 
   const annotate = (node: SpatialNodeView): SpatialNodeView => {
     const parts: Record<number, number[]> = {};
+    const voids: Record<number, number[]> = {};
     const seen = new Set<number>();
     const queue = [...node.elementIds];
     while (queue.length > 0) {
       const id = queue.pop()!;
       if (seen.has(id)) continue;
       seen.add(id);
+      const cuts = graph
+        .getRelated(id, RelationshipType.VoidsElement, "forward")
+        .filter((cut) => cut !== id);
+      if (cuts.length > 0) voids[id] = cuts;
       const direct = graph
         .getRelated(id, RelationshipType.Aggregates, "forward")
         .filter((part) => !spatial.has(part) && part !== id);
@@ -818,9 +827,12 @@ function withElementParts(root: SpatialNodeView, store: IfcDataStore): SpatialNo
       for (const part of direct) if (!seen.has(part)) queue.push(part);
     }
     const children = node.children.map(annotate);
-    return Object.keys(parts).length > 0
-      ? { ...node, children, elementParts: parts }
-      : { ...node, children };
+    return {
+      ...node,
+      children,
+      ...(Object.keys(parts).length > 0 ? { elementParts: parts } : {}),
+      ...(Object.keys(voids).length > 0 ? { elementVoids: voids } : {}),
+    };
   };
   return annotate(root);
 }

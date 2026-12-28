@@ -655,6 +655,11 @@
         "description": "Door and window voids",
         "toggle": "Show openings"
       },
+      "excavations": {
+        "label": "Excavations",
+        "description": "Earthworks cuts, see-through",
+        "toggle": "Show excavations"
+      },
       "virtualElements": {
         "label": "Virtual Elements",
         "description": "Non-physical boundaries",
@@ -1000,6 +1005,7 @@
       "expand": "Expand",
       "hide": "Hide {name}",
       "show": "Show {name}",
+      "showWithGroup": "Show {name} (turns on “{group}” in Visibility)",
       "isolate": "Isolate {name}",
       "clearIsolation": "Clear isolation for {name}",
       "moreElements": "+ {count, number} more — use the class filter to narrow this down.",

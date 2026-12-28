@@ -12,6 +12,7 @@ import { usePointClouds } from "./usePointClouds";
 import { usePointCloudStore } from "@/lib/viewer/pointcloud-store";
 import { getModelHandle, getModelImages, modelFilesOpening } from "@/lib/viewer/loader";
 import { isolationGhostKeys, useViewerStore } from "@/lib/viewer/store";
+import { isSeeThroughType, withCutColours } from "@/lib/viewer/type-visibility";
 import { hasAnySnapTarget } from "@/lib/viewer/tools";
 import MeasurementLabels from "./MeasurementLabels";
 import BcfMarkers from "./BcfMarkers";
@@ -397,8 +398,10 @@ export function ViewerCanvas() {
   const lensView = useViewerStore((s) => s.lensView);
   const compareView = useViewerStore((s) => s.compareView);
   useEffect(() => {
-    rendererRef.current?.setLensColours((compareView ?? lensView)?.colours ?? null);
-  }, [lensView, compareView, models]);
+    rendererRef.current?.setLensColours(
+      withCutColours((compareView ?? lensView)?.colours, entityTypeByRef),
+    );
+  }, [lensView, compareView, models, entityTypeByRef]);
 
   // ---- visibility, isolation and the filters
   useEffect(() => {
@@ -407,6 +410,9 @@ export function ViewerCanvas() {
 
     const translucent = (compareView ?? lensView)?.translucent;
     const ghosts = isolationGhostKeys(useViewerStore.getState());
+    // Cuts are drawn when their switch is on, or when one is isolated.
+    const isCut = (key: string) => isSeeThroughType(entityTypeByRef.get(key));
+    const cutsDrawn = isolated ? [...isolated].some(isCut) : typeVisibility.excavations;
     for (const model of models) {
       const modelId = model.summary.id;
       renderer.setEntityVisibility(modelId, (expressId) =>
@@ -426,11 +432,13 @@ export function ViewerCanvas() {
         // A lens's ghosts are shown, see-through; an isolation shows its
         // elements solid, whatever the lens says — except those the isolation
         // itself asked to show see-through, around the one in focus. What the
-        // user made see-through stays so: it is theirs, like `hidden`.
-        (translucent && translucent.size > 0) || ghosts || userTranslucent.size > 0
+        // user made see-through stays so: it is theirs, like `hidden`. An
+        // earthworks cut is see-through always, or it would cover the ground
+        // it opens.
+        (translucent && translucent.size > 0) || ghosts || userTranslucent.size > 0 || cutsDrawn
           ? (expressId) => {
               const key = `${modelId}#${expressId}`;
-              if (ghosts?.has(key) || userTranslucent.has(key)) return true;
+              if (ghosts?.has(key) || userTranslucent.has(key) || isCut(key)) return true;
               const isolated = useViewerStore.getState().isolated;
               return !!translucent?.has(key) && !isolated?.has(key);
             }

@@ -187,6 +187,16 @@ describe("saving a session", () => {
     });
   });
 
+  it("opens a project saved before a visibility switch existed, with that switch at its default", () => {
+    const manifest = buildProject(session()).manifest;
+    const older: Partial<typeof DEFAULT_TYPE_VISIBILITY> = { ...manifest.viewer.typeVisibility! };
+    delete older.excavations;
+    const parsed = parseProjectManifest(
+      JSON.stringify({ ...manifest, viewer: { ...manifest.viewer, typeVisibility: older } }),
+    );
+    expect(parsed.viewer.typeVisibility).toEqual({ ...DEFAULT_TYPE_VISIBILITY, spaces: true });
+  });
+
   it("reads a project from before the map choice as a road map", () => {
     const manifest = buildProject(session()).manifest;
     const older = { ...manifest.viewer.globe!, imagery: undefined };

@@ -655,6 +655,11 @@
         "description": "Vazios de portas e janelas",
         "toggle": "Mostrar aberturas"
       },
+      "excavations": {
+        "label": "Escavações",
+        "description": "Cortes de terraplenagem, translúcidos",
+        "toggle": "Mostrar escavações"
+      },
       "virtualElements": {
         "label": "Elementos virtuais",
         "description": "Limites não físicos",
@@ -1000,6 +1005,7 @@
       "expand": "Expandir",
       "hide": "Ocultar {name}",
       "show": "Mostrar {name}",
+      "showWithGroup": "Mostrar {name} (liga “{group}” na Visibilidade)",
       "isolate": "Isolar {name}",
       "clearIsolation": "Limpar isolamento de {name}",
       "moreElements": "+ {count, number} mais — use o filtro de classes para reduzir esta lista.",

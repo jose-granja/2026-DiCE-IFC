@@ -639,6 +639,14 @@ export type SpatialNodeView = {
    * parts here. Absent when nothing in this node has parts.
    */
   elementParts?: Record<ExpressId, ExpressId[]>;
+  /**
+   * The voids (`IfcRelVoidsElement`) of the elements in `elementIds` and of
+   * their parts: a host's id to the openings and earthworks cuts made in it.
+   * Kept apart from `elementParts` because a void is not a piece of its host —
+   * selecting or isolating a wall must not bring its openings' solids along.
+   * Absent when nothing in this node is voided.
+   */
+  elementVoids?: Record<ExpressId, ExpressId[]>;
 };
 
 // ---------------------------------------------------------------------------

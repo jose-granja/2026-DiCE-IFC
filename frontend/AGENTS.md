@@ -568,6 +568,18 @@ part also contained in the same node is listed only under its whole
 (`topLevelElements`). Selecting, hiding or isolating a whole or a storey acts
 on its parts too (`subtreeRefs`, `elementSubtreeIds`) — a curtain wall draws
 nothing itself.
+**A void is not a part.** An `IfcOpeningElement` or `IfcEarthworksCut` is
+contained nowhere; the tree lists it under its host, from `IfcRelVoidsElement`
+(`SpatialNodeView.elementVoids`). Hiding a host hides its voids
+(`subtreeVoidRefs`, `elementVoidIds`), but selecting or isolating it leaves
+them out: an isolation overrides the Visibility switches, so they would be
+drawn over the wall. They are not in `placedProducts` either, so no filter,
+quantity, lens or comparison counts them. Both classes are switched off by
+default (`type-visibility.ts`); a cut that is shown is always see-through
+(`isSeeThroughType`), or it would cover the ground it opens, and orange
+(`withCutColours`, beneath a lens's colours), or it could not be told from it.
+`element-voids.test.ts` and `e2e/earthworks.spec.ts` pin this on
+`fixtures/ifc/earthworks-ifc4x3.ifc`.
 `placed-products.test.ts` on `fixtures/ifc/alignment-referenced-ifc4x3.ifc`
 pins both halves.
 
