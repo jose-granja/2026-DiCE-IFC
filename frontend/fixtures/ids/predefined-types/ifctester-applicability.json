@@ -1,0 +1,34 @@
+{
+ "STANDARD": [
+  "C01",
+  "C07",
+  "C12",
+  "C14"
+ ],
+ "SOLIDWALL": [
+  "C04"
+ ],
+ "PARTITIONING": [],
+ "USERDEFINED": [
+  "C02",
+  "C03",
+  "C05",
+  "C07",
+  "C09",
+  "C10",
+  "C13"
+ ],
+ "NOTDEFINED": [
+  "C08"
+ ],
+ "X": [
+  "C02",
+  "C03",
+  "C13"
+ ],
+ "Y": [],
+ "Basic Wall": [
+  "C05",
+  "C10"
+ ]
+}

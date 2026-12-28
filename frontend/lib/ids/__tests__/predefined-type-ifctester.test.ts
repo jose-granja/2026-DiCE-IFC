@@ -11,7 +11,9 @@
  * `ifctester.json` is what ifctester 0.9.0.post1 answered. The scripts that
  * made all of it with IfcOpenShell are beside the IDS files: `make.py` writes
  * the elements and `cases.ids`, `make2.py` adds the partOf parents and
- * `restrictions.ids` (its `cases2.ifc` is the fixture model here).
+ * `restrictions.ids` (its `cases2.ifc` is the fixture model here), `make3.py`
+ * asks for each value in the applicability instead, and records which elements
+ * ifctester selects.
  */
 
 import { readFile } from "node:fs/promises";
@@ -62,5 +64,20 @@ describe("IDS predefinedType, against ifctester", () => {
     const report = await ifcLiteAdapter.validateIds(model.id, parseIdsForEngine(await readFile(path.join(DIR, "restrictions.ids"), "utf8")));
     const spec = report.specifications.find((s) => s.name === "C01|pattern[[A-Z]+]")!;
     expect(spec.failedCount).toBe(0);
+  });
+
+  it("selects the elements ifctester selects when the applicability asks for a predefined type", async () => {
+    const selected: Record<string, string[]> = JSON.parse(await readFile(path.join(DIR, "ifctester-applicability.json"), "utf8"));
+    const report = await ifcLiteAdapter.validateIds(
+      model.id,
+      parseIdsForEngine(await readFile(path.join(DIR, "applicability.ids"), "utf8")),
+      { includePassingEntities: true },
+    );
+    const ours = Object.fromEntries(
+      report.specifications.map((spec) => [spec.name, spec.entities.map((entity) => entity.name).sort()]),
+    );
+    expect(ours).toEqual(selected);
+    // C01 has its STANDARD only on its type.
+    expect(ours.STANDARD).toContain("C01");
   });
 });
