@@ -102,11 +102,13 @@ test("the viewer's own API calls carry the pass: bSDD's Portuguese names are ask
     { name: PASS_COOKIE, value: pass, url: BASE },
     { name: "dice-locale", value: "pt", url: BASE },
   ]);
+  // Listening before the page opens: the properties panel asks as soon as it
+  // mounts, and a table that arrived is not asked for again.
+  const answered = page.waitForResponse((response) => response.url().includes("/api/bsdd/property-names?"), { timeout: 90_000 });
   await page.goto(`${BASE}/viewer`);
   await page.setInputFiles('input[type="file"]', [path.resolve(__dirname, "../fixtures/ifc/facets-ifc4.ifc")]);
   await expect(page.locator('[data-geometry-ready="true"]')).toBeAttached({ timeout: 90_000 });
 
-  const answered = page.waitForResponse((response) => response.url().includes("/api/bsdd/property-names?"), { timeout: 45_000 });
   await page.getByRole("tab", { name: "Estrutura" }).click();
   const storey = page.getByRole("treeitem", { name: /Level 0/ }).first();
   await storey.getByRole("button", { name: "Expandir" }).first().click();

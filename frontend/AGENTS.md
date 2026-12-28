@@ -1573,8 +1573,8 @@ The **Compare** tab (`ComparePanel.tsx`, applied by the always-mounted
 revisions of a model, as on ifclite.com: A (base, older) and B (newer). The
 engine is ifclite's own, `@ifc-lite/diff`, called only from the adapter.
 
-- **Pinned to `0.13.12`, exactly**, because that release depends on
-  `@ifc-lite/wasm@16.0.0`, the one `@ifc-lite/geometry` 10.1 uses; any other
+- **Pinned to `0.13.19`, exactly**, because that release depends on
+  `@ifc-lite/wasm@19.1.1`, the one `@ifc-lite/geometry` 12.1 uses; any other
   release pins a different wasm and would ship a second 11 MB copy. Bump it
   with the rest of the `@ifc-lite` family, not alone, and check
   `npm ls @ifc-lite/wasm` shows one copy. Only `diffModels` and the

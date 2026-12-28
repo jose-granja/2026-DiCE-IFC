@@ -22,7 +22,7 @@ type PanelState = {
 };
 
 export const useViewerPanelStore = create<PanelState>((set) => ({
-  current: "structure",
+  current: "models",
   request: null,
   report: (panel) => set({ current: panel }),
   open: (panel) => set({ request: { panel } }),

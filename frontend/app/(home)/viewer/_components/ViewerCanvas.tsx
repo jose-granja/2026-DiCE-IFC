@@ -964,8 +964,9 @@ export function ViewerCanvas() {
         onDrag={(deltaX, deltaY) => rendererRef.current?.orbit(deltaX, deltaY)}
       />
 
-      {/* Controls follow the canvas when panels dock or float. */}
-      <div className="viewer-canvas-actions absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+      {/* Controls follow the canvas when panels dock or float, and wrap when it is
+          too narrow for one row (`w-max`: from `left-1/2` alone they would wrap at half its width). */}
+      <div className="viewer-canvas-actions absolute bottom-3 left-1/2 z-20 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap justify-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

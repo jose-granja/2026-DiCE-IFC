@@ -55,6 +55,7 @@ test("shows the spatial tree from inside the container", async ({ page }) => {
   await expect(page.locator('[data-geometry-ready="true"]')).toBeAttached({
     timeout: 60_000,
   });
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
 
   await expect(page.getByText("DiCE-IFC Fixture Project")).toBeVisible();
 });

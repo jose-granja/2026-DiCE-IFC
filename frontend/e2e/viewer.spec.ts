@@ -33,8 +33,23 @@ test("carries the local-processing badge", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("shows the Models tab once a model is loaded", async ({ page }) => {
+  await loadModels(page, [IFC4]);
+  await expect(page.locator('[data-geometry-ready="true"]')).toBeAttached({
+    timeout: 60_000,
+  });
+
+  await expect(
+    page.getByRole("tab", { name: "Models", exact: true }),
+  ).toHaveAttribute("data-state", "active");
+  await expect(
+    page.getByRole("button", { name: "Close georeferenced-wall-ifc4.ifc" }),
+  ).toBeVisible();
+});
+
 test("parses a model and shows its structure and classes", async ({ page }) => {
   await loadModels(page, [IFC4]);
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
 
   // The tree is the accessible equivalent of the canvas, so it is what we
   // assert on rather than pixels.
@@ -63,6 +78,7 @@ test("renders IFC4x3 sectioned solids as well as linearly placed elements", asyn
 
 test("selecting an element shows its properties", async ({ page }) => {
   await loadModels(page, [IFC4]);
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
 
   const tree = page.getByRole("tree", { name: /spatial structure/i });
   await expect(tree.getByRole("button", { name: /^Level 0/ })).toBeVisible({
@@ -136,6 +152,7 @@ test("loads and renders with no console errors at all", async ({ page }) => {
 
   await page.goto("/viewer");
   await page.setInputFiles('input[type="file"]', [IFC4]);
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
   await expect(
     page.getByRole("tree", { name: /spatial structure/i }).getByText("Level 0"),
   ).toBeVisible({ timeout: 60_000 });
@@ -172,6 +189,7 @@ test("sends no model data over the network while loading", async ({
   });
 
   await loadModels(page, [IFC4, IFC4X3]);
+  await page.getByRole("tab", { name: "Structure", exact: true }).click();
   await expect(
     page.getByRole("tree", { name: /spatial structure/i }).getByText("Level 0"),
   ).toBeVisible({ timeout: 60_000 });

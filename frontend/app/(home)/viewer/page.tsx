@@ -117,7 +117,7 @@ export default function ViewerPage() {
     the URL and left the tab where it was. Syncing on the parameter makes the
     query string a real way to open a panel rather than only an entry point.
   */
-  const [tab, setTab] = useState(fromUrl ?? "structure");
+  const [tab, setTab] = useState(fromUrl ?? "models");
   const [seenUrl, setSeenUrl] = useState(fromUrl);
   const [mobilePanel, setMobilePanel] = useState<"tools" | "properties" | null>(fromUrl ? "tools" : null);
   const toolsToggle = useRef<HTMLButtonElement>(null);
